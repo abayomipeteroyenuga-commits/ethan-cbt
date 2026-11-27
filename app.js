@@ -268,11 +268,11 @@ async function pageQuestions() {
   $('#question-search').addEventListener('input',e=>$('#question-rows').innerHTML=questionRows(questions.filter(q=>(q.prompt+' '+(q.topic||'')).toLowerCase().includes(e.target.value.toLowerCase()))));
 }
 function downloadQuestionTemplate() {
-  const headers = ['prompt','question_type','subject_name','bank_name','difficulty','topic','status','option_A','option_B','option_C','option_D','correct_options','accepted_answers','marking_notes','explanation','points'];
+  const headers = ['prompt','question_type','subject_name','bank_name','difficulty','topic','status','option_A','option_B','option_C','option_D','correct_options','accepted_answers','marking_notes','explanation'];
   const example = [
-    ['Which planet is known as the Red Planet?','single_choice','Basic Science','Space Science','easy','Solar System','published','Earth','Mars','Jupiter','Venus','B','','','','1'],
-    ['Water boils at 100°C at sea level.','true_false','Basic Science','Space Science','easy','Matter','published','','','','','A','','','','1'],
-    ['Name one source of renewable energy.','short_answer','Basic Science','Energy','medium','Energy','published','','','','','','Solar|Wind|Hydro','','','2']
+    ['Which planet is known as the Red Planet?','single_choice','Basic Science','Space Science','easy','Solar System','published','Earth','Mars','Jupiter','Venus','B','','',''],
+    ['Water boils at 100°C at sea level.','true_false','Basic Science','Space Science','easy','Matter','published','','','','','A','','',''],
+    ['Name one source of renewable energy.','short_answer','Basic Science','Energy','medium','Energy','published','','','','','','Solar|Wind|Hydro','','']
   ];
   downloadCSV('ethan-cbt-question-import-template.csv',headers,example);
 }
@@ -335,9 +335,7 @@ function openQuestionImportModal() {
           if(type==='single_choice'&&correct.length!==1)throw new Error('Single-choice questions need exactly one correct option.');
         }
         const accepted=String(item.accepted_answers||'').split(/[|;]/).map(x=>x.trim()).filter(Boolean);
-        const points=Number(item.points||1);
         if(!String(item.prompt||'').trim())throw new Error('Question prompt is required.');
-        if(!Number.isFinite(points)||points<=0||points>1000)throw new Error('points must be a number greater than 0 and no more than 1000.');
         const {error}=await state.sb.rpc('create_question_with_key',{
           p_institution_id:state.institutionId,p_subject_id:subject?.id||null,p_bank_id:bank?.id||null,
           p_question_type:type,p_prompt:item.prompt.trim(),p_difficulty:['easy','medium','hard'].includes((item.difficulty||'medium').toLowerCase())?(item.difficulty||'medium').toLowerCase():'medium',
