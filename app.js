@@ -574,7 +574,7 @@ function renderExamRunner() {
   $$('[data-q-index]').forEach(b=>b.addEventListener('click',()=>{if(!r.exam.allow_backtrack&&Number(b.dataset.qIndex)<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=Number(b.dataset.qIndex);renderExamRunner();}));
   bindRunnerQuestion();
   updateRunnerProgress();
-  $('#review-unanswered')?.addEventListener('click',()=>{const next=r.questions.findIndex(item=>!hasAnswer(item));if(next<0)return toast('All questions have a response.');r.questionIndex=next;renderExamRunner();});
+  $('#review-unanswered')?.addEventListener('click',()=>{const next=r.questions.findIndex(item=>!hasAnswer(item));if(next<0)return toast('All questions have a response.');if(!r.exam.allow_backtrack&&next<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=next;renderExamRunner();});
   state.runnerTimer=setInterval(async()=>{if(!state.runner)return;state.runner.secondsLeft=Math.max(0,Number(state.runner.secondsLeft||0)-1);const el=$('#exam-clock');if(el)el.textContent=clock(state.runner.secondsLeft);if(state.runner.secondsLeft===0){clearInterval(state.runnerTimer);await submitCandidateExam(true);}},1000);
   document.removeEventListener('visibilitychange',handleVisibility);document.addEventListener('visibilitychange',handleVisibility);
 }
