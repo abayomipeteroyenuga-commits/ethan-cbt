@@ -259,12 +259,114 @@ async function fetchQuestions() {
 async function pageQuestions() {
   const [questions,banks]=await Promise.all([fetchQuestions(),fetchBanks()]);if(!state.subjects.length)await fetchSubjects();
   const bankCards=banks.map(b=>`<div class="list-card"><div><h4>${esc(b.name)}</h4><p>${esc(state.subjects.find(s=>s.id===b.subject_id)?.name||'All subjects')} · ${esc(b.description||'No description')}</p></div><span class="status active">BANK</span></div>`).join('');
-  $('#page-content').innerHTML=`${pageHead('ASSESSMENT CONTENT','Question bank','Create, organise and publish reusable questions.',`<button class="btn" id="add-bank">＋ Question bank</button><button class="btn btn-primary" id="add-question">＋ Add question</button>`)}
+  $('#page-content').innerHTML=`${pageHead('ASSESSMENT CONTENT','Question bank','Create, organise and publish reusable questions.',`<button class="btn" id="download-question-template">↓ CSV template</button><button class="btn" id="import-questions">↑ Import CSV</button><button class="btn" id="add-bank">＋ Question bank</button><button class="btn btn-primary" id="add-question">＋ Add question</button>`)}
     <div class="grid-two"><section class="panel"><div class="panel-head"><div><h3>Questions</h3><p>${questions.length} question records · answer keys are protected from candidates</p></div><input class="search-input" id="question-search" placeholder="Search questions…"></div><div class="table-wrap"><table><thead><tr><th>Question</th><th>Subject</th><th>Type</th><th>Difficulty</th><th>Status</th></tr></thead><tbody id="question-rows">${questionRows(questions)}</tbody></table></div></section>
     <section class="panel"><div class="panel-head"><div><h3>Question banks</h3><p>${banks.length} reusable collections</p></div></div><div class="panel-body"><div class="cards-list">${bankCards||tableEmpty('No question banks yet','Create a bank to organise questions by topic, term or examination.')}</div></div></section></div>`;
   $('#add-question').addEventListener('click',openQuestionModal);$('#add-bank').addEventListener('click',openBankModal);
+  $('#import-questions').addEventListener('click',openQuestionImportModal);
+  $('#download-question-template').addEventListener('click',downloadQuestionTemplate);
   $('#question-search').addEventListener('input',e=>$('#question-rows').innerHTML=questionRows(questions.filter(q=>(q.prompt+' '+(q.topic||'')).toLowerCase().includes(e.target.value.toLowerCase()))));
 }
+function downloadQuestionTemplate() {
+  const headers = ['prompt','question_type','subject_name','bank_name','difficulty','topic','status','option_A','option_B','option_C','option_D','correct_options','accepted_answers','marking_notes','explanation','points'];
+  const example = [
+    ['Which planet is known as the Red Planet?','single_choice','Basic Science','Space Science','easy','Solar System','published','Earth','Mars','Jupiter','Venus','B','','','','1'],
+    ['Water boils at 100°C at sea level.','true_false','Basic Science','Space Science','easy','Matter','published','','','','','A','','','','1'],
+    ['Name one source of renewable energy.','short_answer','Basic Science','Energy','medium','Energy','published','','','','','','Solar|Wind|Hydro','','','2']
+  ];
+  downloadCSV('ethan-cbt-question-import-template.csv',headers,example);
+}
+function parseQuestionCSV(text) {
+  const input=String(text||'').replace(/^\uFEFF/,'');
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<input.length;i++){
+    const ch=input[i],next=input[i+1];
+    if(ch==='"'&&quoted&&next==='"'){cell+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===','&&!quoted){row.push(cell);cell='';}
+    else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&next==='\n')i++;row.push(cell);if(row.some(v=>v.trim()!==''))rows.push(row);row=[];cell='';}
+    else cell+=ch;
+  }
+  if(quoted)throw new Error('The CSV contains an unclosed quotation mark.');
+  if(cell.length||row.length){row.push(cell);if(row.some(v=>v.trim()!==''))rows.push(row);}
+  if(rows.length<2)throw new Error('Add a header row and at least one question row.');
+  const headers=rows.shift().map(h=>h.trim().toLowerCase());
+  if(new Set(headers).size!==headers.length)throw new Error('The CSV contains duplicate column headings.');
+  return rows.map((values,index)=>{
+    const item={_row:index+2};
+    headers.forEach((header,i)=>item[header]=String(values[i]??'').trim());
+    return item;
+  });
+}
+function openQuestionImportModal() {
+  const body = '<div class="notice-strip" style="margin-bottom:13px">Import up to 500 questions at a time. Use the template to keep column names and question types consistent. Correct answers are sent to the protected marking-key function, never exposed in the candidate question list.</div>'+
+    '<div class="field"><label>Choose CSV file</label><input id="question-import-file" type="file" accept=".csv,text/csv" required><small>UTF-8 CSV. Keep commas and line breaks inside quoted cells.</small></div>'+
+    '<div id="question-import-preview" class="notice-strip" style="margin-top:12px">No file selected yet.</div>'+
+    '<div class="small muted" style="margin-top:12px">Supported types: single_choice, multiple_choice, true_false, short_answer, fill_blank and essay. For choice questions, use correct_options such as A or A|C. For written questions, use accepted_answers separated by |.</div>'+
+    '<button class="text-button" id="question-import-template" type="button" style="margin-top:12px">Download CSV template</button>';
+  modal('Import questions from CSV',body,async()=>{
+    const file=$('#question-import-file')?.files?.[0];
+    if(!file){toast('Choose a CSV file first.','error');return false;}
+    if(file.size>5*1024*1024)throw new Error('The CSV file must be smaller than 5 MB.');
+    const rows=parseQuestionCSV(await file.text());
+    if(rows.length>500)throw new Error('Import a maximum of 500 questions per batch.');
+    const required=['prompt','question_type'];
+    const missing=required.filter(key=>!Object.prototype.hasOwnProperty.call(rows[0],key));
+    if(missing.length)throw new Error('Missing required column(s): '+missing.join(', '));
+    let imported=0;const errors=[];
+    for(const item of rows){
+      try{
+        const type=(item.question_type||'single_choice').toLowerCase();
+        if(!['single_choice','multiple_choice','true_false','short_answer','fill_blank','essay'].includes(type))throw new Error('Unsupported question_type.');
+        const subject=state.subjects.find(s=>s.name.toLowerCase()===String(item.subject_name||'').toLowerCase());
+        const bank=state.banks.find(b=>b.name.toLowerCase()===String(item.bank_name||'').toLowerCase());
+        if(item.subject_name&&!subject)throw new Error('Subject name was not found in this institution.');
+        if(item.bank_name&&!bank)throw new Error('Question bank name was not found.');
+        let options=[],correct=[];
+        if(type==='true_false'){
+          options=[{label:'A',content:'True'},{label:'B',content:'False'}];
+          const answer=(item.correct_options||item.correct_answer||'').trim().toUpperCase();
+          correct=[answer==='TRUE'?'A':answer==='FALSE'?'B':answer];
+        }else if(type==='single_choice'||type==='multiple_choice'){
+          options=['A','B','C','D'].map(label=>({label,content:String(item['option_'+label]||'').trim()})).filter(o=>o.content);
+          correct=String(item.correct_options||'').split(/[|;]/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+          if(options.length<2)throw new Error('Add at least two answer options.');
+          if(!correct.length||correct.some(label=>!options.some(option=>option.label===label)))throw new Error('correct_options must identify existing options (for example A or A|C).');
+          if(type==='single_choice'&&correct.length!==1)throw new Error('Single-choice questions need exactly one correct option.');
+        }
+        const accepted=String(item.accepted_answers||'').split(/[|;]/).map(x=>x.trim()).filter(Boolean);
+        const points=Number(item.points||1);
+        if(!String(item.prompt||'').trim())throw new Error('Question prompt is required.');
+        if(!Number.isFinite(points)||points<=0||points>1000)throw new Error('points must be a number greater than 0 and no more than 1000.');
+        const {error}=await state.sb.rpc('create_question_with_key',{
+          p_institution_id:state.institutionId,p_subject_id:subject?.id||null,p_bank_id:bank?.id||null,
+          p_question_type:type,p_prompt:item.prompt.trim(),p_difficulty:['easy','medium','hard'].includes((item.difficulty||'medium').toLowerCase())?(item.difficulty||'medium').toLowerCase():'medium',
+          p_topic:item.topic||null,p_status:(item.status||'published').toLowerCase()==='draft'?'draft':'published',
+          p_options:options,p_correct_option_labels:correct,p_accepted_answers:accepted,
+          p_marking_notes:item.marking_notes||null,p_media_url:null,p_explanation:item.explanation||null
+        });
+        if(error)throw error;
+        imported++;
+      }catch(error){errors.push('Row '+item._row+': '+(error?.message||String(error)));}
+    }
+    closeModal();
+    if(imported)toast(imported+' question(s) imported successfully.','success');
+    if(errors.length)toast(errors.length+' row(s) need attention.','error');
+    if(errors.length){
+      const report='<div class="notice-strip" style="margin-bottom:12px">'+imported+' imported · '+errors.length+' not imported</div>'+
+        '<div style="max-height:340px;overflow:auto;font-size:11px;line-height:1.7">'+errors.map(e=>'<div>'+esc(e)+'</div>').join('')+'</div>';
+      modal('Question import report',report,async()=>{closeModal();await loadPage();});
+    }else await loadPage();
+  },'Import questions');
+  $('#question-import-template')?.addEventListener('click',downloadQuestionTemplate);
+  $('#question-import-file')?.addEventListener('change',async event=>{
+    const file=event.target.files?.[0];const preview=$('#question-import-preview');
+    if(!file||!preview)return;
+    try{const rows=parseQuestionCSV(await file.text());preview.textContent=rows.length+' question row(s) detected. Review the template columns before importing.';}
+    catch(error){preview.textContent=error.message;}
+  });
+}
+
 function questionRows(list) {
   return list.map(q=>`<tr><td><strong>${esc(q.prompt.length>92?q.prompt.slice(0,92)+'…':q.prompt)}</strong><div class="small muted">${esc(q.topic||'No topic')}</div></td><td>${esc(state.subjects.find(s=>s.id===q.subject_id)?.name||'—')}</td><td>${esc(q.question_type.replaceAll('_',' '))}</td><td>${esc(q.difficulty)}</td><td><span class="status ${esc(q.status)}">${esc(q.status)}</span></td></tr>`).join('')||`<tr><td colspan="5">${tableEmpty('No matching questions','Add your first question to start a reusable question bank.')}</td></tr>`;
 }
