@@ -43,6 +43,12 @@ The project was provisioned separately from ETHAN CERTIFICATE. It has 17 public 
 - Active-session and integrity-event monitoring.
 - Results review, manual essay/short-answer marking, CSV result export and controlled result release.
 
+### Question bank import
+- Bulk import up to 500 questions per CSV batch from the question-bank workspace.
+- Downloadable CSV template with supported question types, subject and bank matching, option labels, correct-answer labels, accepted written answers, explanations and marking notes.
+- Each row is created through the existing `create_question_with_key` RPC so answer keys remain protected by the same server-side authoring path as manually entered questions.
+- Import reports identify failed row numbers and reasons; successfully imported rows are retained if another row fails.
+
 ### Candidate workspace
 - Assigned examination list.
 - Server-controlled exam start/resume and deadline.
