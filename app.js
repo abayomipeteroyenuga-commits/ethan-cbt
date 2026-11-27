@@ -567,14 +567,25 @@ function renderExamRunner() {
   app.innerHTML=`<div class="exam-screen"><div id="toast-root" class="toast-root"></div>
     <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-digital-academy-logo.png" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
     <div class="exam-title"><div><h1>${esc(r.exam.title)}</h1><p>Attempt ${r.session.attempt_number} · ${r.questions.length} question(s) · ${state.user?.email}</p></div><div class="timer"><small>TIME REMAINING</small><b id="exam-clock">${clock(remaining)}</b></div></div>
-    <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
+    <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="runner-progress"><div class="runner-progress-head"><b>Exam progress</b><span id="runner-progress-label">0 / \${r.questions.length} answered</span></div><div class="runner-progress-track"><span id="runner-progress-bar"></span></div><div class="runner-progress-stats"><span id="runner-answered-count">Answered 0</span><span id="runner-unanswered-count">Unanswered \${r.questions.length}</span><span id="runner-flagged-count">For review 0</span></div></div><button class="btn full-btn" id="review-unanswered" type="button">Review next unanswered</button><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
     <div class="exam-bottom"><span>ETHAN CBT · Ethan Digital Academy</span><span>Do not close this page until your answers have been submitted.</span></div>
   </div>`;
   $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',()=>submitCandidateExam(false));
   $$('[data-q-index]').forEach(b=>b.addEventListener('click',()=>{if(!r.exam.allow_backtrack&&Number(b.dataset.qIndex)<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=Number(b.dataset.qIndex);renderExamRunner();}));
   bindRunnerQuestion();
+  updateRunnerProgress();
+  $('#review-unanswered')?.addEventListener('click',()=>{const next=r.questions.findIndex(item=>!hasAnswer(item));if(next<0)return toast('All questions have a response.');r.questionIndex=next;renderExamRunner();});
   state.runnerTimer=setInterval(async()=>{if(!state.runner)return;state.runner.secondsLeft=Math.max(0,Number(state.runner.secondsLeft||0)-1);const el=$('#exam-clock');if(el)el.textContent=clock(state.runner.secondsLeft);if(state.runner.secondsLeft===0){clearInterval(state.runnerTimer);await submitCandidateExam(true);}},1000);
   document.removeEventListener('visibilitychange',handleVisibility);document.addEventListener('visibilitychange',handleVisibility);
+}
+function updateRunnerProgress(){
+  const r=state.runner;if(!r)return;
+  const total=r.questions.length;const answered=r.questions.filter(hasAnswer).length;const unanswered=total-answered;const flagged=r.flags.size;
+  const label=$('#runner-progress-label');if(label)label.textContent=answered+' / '+total+' answered';
+  const bar=$('#runner-progress-bar');if(bar)bar.style.width=(total?answered/total*100:0)+'%';
+  const a=$('#runner-answered-count');if(a)a.textContent='Answered '+answered;
+  const u=$('#runner-unanswered-count');if(u)u.textContent='Unanswered '+unanswered;
+  const f=$('#runner-flagged-count');if(f)f.textContent='For review '+flagged;
 }
 function clock(seconds){return `${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor(seconds%3600/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
 function savedAnswer(q){return q.saved_answer||{};}
@@ -593,6 +604,7 @@ function bindRunnerQuestion() {
   $$('input[name="runner-multi"]').forEach(input=>input.addEventListener('change',async()=>{const ids=$$('input[name="runner-multi"]:checked').map(x=>x.value);q.saved_answer={selected_option_ids:ids,answer_text:null};renderExamRunner();await saveRunnerAnswer(q);}));
   $('#runner-text')?.addEventListener('input',()=>{
     q.saved_answer={selected_option_ids:[],answer_text:$('#runner-text').value};
+    updateRunnerProgress();
     const hint=$('#text-save-hint');if(hint)hint.textContent='Unsaved changes — saving…';
     clearTimeout(state.savingAnswerTimer);
     state.savingAnswerTimer=setTimeout(()=>saveRunnerAnswer(q),650);
@@ -647,7 +659,9 @@ async function saveRunnerAnswer(q) {
 
 async function submitCandidateExam(auto) {
   const r=state.runner;if(!r||r.isSubmitting)return;
-  if(!auto&&!confirm('Submit your examination now? You may not be able to change your answers afterwards.'))return;
+  const unanswered=r.questions.filter(q=>!hasAnswer(q)).length;const flagged=r.flags.size;
+  const confirmation=unanswered||flagged?('You have '+unanswered+' unanswered question(s) and '+flagged+' question(s) marked for review. Submit your examination now?'): 'All questions have a response. Submit your examination now?';
+  if(!auto&&!confirm(confirmation+' You may not be able to change your answers afterwards.'))return;
   r.isSubmitting=true;
   clearTimeout(state.savingAnswerTimer);
   const currentQuestion=r.questions[r.questionIndex];
