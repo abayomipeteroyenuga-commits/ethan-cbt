@@ -1,8 +1,7 @@
-/* ETHAN CBT browser configuration. Publishable keys are designed for client use.
-   NEVER put a Supabase secret/service_role key in this file. */
+/* Public browser endpoints only. No database password or server secret belongs here. */
 export const CONFIG = Object.freeze({
-  supabaseUrl: 'https://juumaqmkcmfpexgpzpfy.supabase.co',
-  supabasePublishableKey: 'sb_publishable_ScYQXfjouTZE9Fo2P0GO1A_fP4PZb3o',
+  neonAuthUrl: 'https://ep-damp-scene-bg132nym.neonauth.c-9.eu-central-1.aws.neon.tech/ethan_cbt/auth',
+  neonDataApiUrl: 'https://ep-damp-scene-bg132nym.apirest.c-9.eu-central-1.aws.neon.tech/ethan_cbt/rest/v1',
   institutionSlug: 'ethan-digital-academy',
   institutionName: 'Ethan Digital Academy',
   productName: 'ETHAN CBT',
