@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
 import { CONFIG } from './config.js';
+import { renderAnalyticsPage } from './analytics.js';
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -150,6 +151,7 @@ function staffNav() {
   if(canAuthor())items.push(['subjects','▤','Subjects'],['questions','▧','Question bank'],['exams','▣','Examinations']);
   if(canManage())items.push(['members','♙','Candidates & staff']);
   if(canViewResults())items.push(['results','▥','Results & marking']);
+  if(canViewResults())items.push(['analytics','▤','Performance analytics']);
   if(canInvigilate())items.push(['invigilation','◉','Live invigilation']);
   items.push(['settings','⚙','Settings']);return items;
 }
@@ -197,6 +199,7 @@ async function loadPage() {
     else if(state.page==='exams') await pageExams();
     else if(state.page==='members') await pageMembers();
     else if(state.page==='results') await pageResults();
+    else if(state.page==='analytics') await pageAnalytics();
     else if(state.page==='invigilation') await pageInvigilation();
     else if(state.page==='my-exams') await pageMyExams();
     else if(state.page==='my-results') await pageMyResults();
@@ -527,6 +530,12 @@ async function openMarking(sessionId) {
     const f=$('#mark-form');for(const q of questions){const score=Number(new FormData(f).get(`score_${q.question_id}`));const feedback=String(new FormData(f).get(`feedback_${q.question_id}`)||'');const {error}=await state.sb.rpc('mark_candidate_answer',{p_session_id:sessionId,p_question_id:q.question_id,p_awarded_score:score,p_feedback:feedback||null});if(error)throw error;}
     closeModal();toast('Manual marks saved.','success');await loadPage();
   },'Save marks');
+}
+
+
+async function pageAnalytics() {
+  if(!canViewResults()) throw new Error('Your role does not have access to performance analytics.');
+  await renderAnalyticsPage({sb:state.sb,institutionId:state.institutionId,container:$('#page-content'),fetchSubjects});
 }
 
 async function pageInvigilation() {
