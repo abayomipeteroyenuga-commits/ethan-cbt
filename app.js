@@ -96,7 +96,7 @@ async function handleAuthSubmit(event) {
   button.disabled=true; button.textContent='Please wait…';
   try {
     if (mode==='register') {
-      const {data,error}=await state.sb.auth.signUp({email,password,options:{data:{full_name:String(form.get('full_name')||'').trim()}}});
+      const {data,error}=await state.sb.auth.signUp({email,password,options:{data:{name:String(form.get('full_name')||'').trim(),full_name:String(form.get('full_name')||'').trim()}}});
       if(error)throw error;
       if(data.session){state.session=data.session;state.user=data.user;await enterWorkspace();}
       else renderAuth('login','Account created. Check your email to confirm your address, then sign in. Your institution administrator must assign your role.');
