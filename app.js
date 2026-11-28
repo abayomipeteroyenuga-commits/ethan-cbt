@@ -617,10 +617,12 @@ function renderExamRunner() {
   const q=r.questions[r.questionIndex];const remaining=Number(r.secondsLeft ?? r.session.remaining_seconds ?? 0);r.secondsLeft=remaining;
   app.innerHTML=`<div class="exam-screen"><div id="toast-root" class="toast-root"></div>
     <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-cbt-logo.svg" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
+    <div id="exam-network-status" class="exam-network-status" role="status" aria-live="polite" hidden></div>
     <div class="exam-title"><div><h1>${esc(r.exam.title)}</h1><p>Attempt ${r.session.attempt_number} · ${r.questions.length} question(s) · ${state.user?.email}</p></div><div class="timer"><small>TIME REMAINING</small><b id="exam-clock">${clock(remaining)}</b></div></div>
     <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="runner-progress"><div class="runner-progress-head"><b>Exam progress</b><span id="runner-progress-label">0 / ${r.questions.length} answered</span></div><div class="runner-progress-track"><span id="runner-progress-bar"></span></div><div class="runner-progress-stats"><span id="runner-answered-count">Answered 0</span><span id="runner-unanswered-count">Unanswered ${r.questions.length}</span><span id="runner-flagged-count">For review 0</span></div></div><button class="btn full-btn" id="review-unanswered" type="button">Review next unanswered</button><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
     <div class="exam-bottom"><span>ETHAN CBT · Ethan Digital Academy</span><span>Do not close this page until your answers have been submitted.</span></div>
   </div>`;
+  updateExamNetworkStatus(navigator.onLine?'online':'offline');
   $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',showReviewSummary);
   $$('[data-q-index]').forEach(b=>b.addEventListener('click',()=>{if(!r.exam.allow_backtrack&&Number(b.dataset.qIndex)<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=Number(b.dataset.qIndex);renderExamRunner();}));
   bindRunnerQuestion();
@@ -765,8 +767,22 @@ async function recordEvent(type,details={}) {
   try{await state.sb.rpc('record_exam_event',{p_session_id:state.runner.sessionId,p_event_type:type,p_details:details});}catch{/* event logging is best-effort; answer saving and exam timing remain authoritative */}
 }
 function handleVisibility(){if(document.visibilityState==='hidden')recordEvent('tab_blur');else recordEvent('tab_focus');}
-window.addEventListener('offline',()=>recordEvent('network_offline'));
-window.addEventListener('online',()=>{recordEvent('network_online');const r=state.runner;if(r){(async()=>{for(const q of r.questions){if(q&&hasAnswer(q)){try{await saveRunnerAnswer(q);}catch{/* keep unsaved status visible */}if(r.deadlineExpired)break;}}})().catch(()=>{});}});
+function updateExamNetworkStatus(mode,message=''){
+  const banner=$('#exam-network-status');if(!banner)return;
+  if(mode==='online'&&!message){banner.hidden=true;banner.textContent='';banner.className='exam-network-status';return;}
+  banner.hidden=false;banner.className='exam-network-status '+(mode==='offline'?'is-offline':mode==='reconnecting'?'is-reconnecting':'is-online');
+  banner.textContent=message||(mode==='offline'?'Connection lost. Your answers may not save until you reconnect. Keep this exam open.':mode==='reconnecting'?'Connection restored. Saving your latest answers…':'Connection restored. Answers saved.');
+}
+window.addEventListener('offline',()=>{recordEvent('network_offline');updateExamNetworkStatus('offline');});
+window.addEventListener('online',()=>{
+  recordEvent('network_online');const r=state.runner;if(!r)return;
+  updateExamNetworkStatus('reconnecting');
+  (async()=>{
+    let failed=false;
+    for(const q of r.questions){if(q&&hasAnswer(q)){const saved=await saveRunnerAnswer(q);if(saved===false||q.saveError)failed=true;if(r.deadlineExpired)break;}}
+    if(state.runner===r)updateExamNetworkStatus(failed?'offline':'online',failed?'Connection is back, but some answers still need saving. Please retry before submitting.':'');
+  })().catch(()=>updateExamNetworkStatus('offline','Reconnection completed, but answer syncing failed. Please retry before submitting.'));
+});
 
 async function pageMyResults() {
   const {data,error}=await state.sb.rpc('get_my_published_results');if(error)throw error;
