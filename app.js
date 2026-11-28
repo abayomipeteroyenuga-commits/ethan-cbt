@@ -51,12 +51,28 @@ async function boot() {
       state.user=session.user;state.session=session;renderPasswordUpdate();
     }
   });
-  const {data,error} = await state.sb.auth.getSession();
-  if (error) { renderAuth('login',errorMessage(error)); return; }
-  if (data.session) {
+  // Never keep the entire application on the splash screen while Neon Auth is slow or unreachable.
+  const initialMode = new URLSearchParams(location.search).get('register')==='1'?'register':'login';
+  const sessionCheck = state.sb.auth.getSession();
+  const timeout = new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 7000));
+  const result = await Promise.race([sessionCheck, timeout]);
+  if (result?.timeout) {
+    renderAuth(initialMode, 'Your sign-in session is taking longer than expected. You can sign in below; please check your connection if sign-in also fails.');
+    // If the original request eventually returns a valid session, continue into the workspace.
+    sessionCheck.then(async ({data,error}) => {
+      if (!error && data?.session && !state.session && !state.user) {
+        state.session=data.session; state.user=data.session.user;
+        await enterWorkspace();
+      }
+    }).catch(error => console.warn('Delayed session check failed:', error));
+    return;
+  }
+  const {data,error} = result || {};
+  if (error) { renderAuth(initialMode,errorMessage(error)); return; }
+  if (data?.session) {
     state.session=data.session; state.user=data.session.user;
     await enterWorkspace();
-  } else renderAuth(new URLSearchParams(location.search).get('register')==='1'?'register':'login');
+  } else renderAuth(initialMode);
 }
 
 function renderAuth(mode='login', message='') {
