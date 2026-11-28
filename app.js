@@ -41,8 +41,10 @@ async function boot() {
     auth: { adapter: SupabaseAuthAdapter(), url: CONFIG.neonAuthUrl },
     dataApi: { url: CONFIG.neonDataApiUrl }
   });
-  const recoveryToken = new URLSearchParams(location.search).get('token');
-  if (recoveryToken) { renderPasswordUpdate(); return; }
+  const recoveryParams = new URLSearchParams(location.search);
+  const recoveryToken = recoveryParams.get('token');
+  const recoveryError = recoveryParams.get('error');
+  if (recoveryToken || recoveryError) { renderPasswordUpdate(recoveryError ? 'This reset link is invalid or expired. Request a new one.' : '', recoveryToken); return; }
   state.sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       state.user=null; state.session=null; state.membership=null; state.role=null; state.institutionId=null;
@@ -121,7 +123,7 @@ async function handleAuthSubmit(event) {
     } else if(mode==='reset') {
       const response = await fetch(`${CONFIG.neonAuthUrl.replace(/\/+$/,'')}/request-password-reset`, {
         method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
-        body:JSON.stringify({email,redirectTo:`${location.origin}/`})
+        body:JSON.stringify({email,redirectTo:`${location.hostname.endsWith('.vercel.app')?'https://ethan-cbt-git-feature-neon-backend-pastor-abayomi-bible-stories.vercel.app':location.origin}/`})
       });
       const result = await response.json().catch(()=>({}));
       if(!response.ok || result.error) throw new Error(result.message || result.error?.message || 'We could not send the reset email. Please try again.');
