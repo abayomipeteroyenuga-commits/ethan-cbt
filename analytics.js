@@ -1,7 +1,6 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const pct = value => Number(value || 0).toFixed(1) + '%';
 const stat = (label,value,detail) => '<div class="stat"><div class="stat-label">'+esc(label)+'</div><div class="stat-value">'+esc(value)+'</div><div class="stat-foot">'+esc(detail)+'</div></div>';
-const shortDate = value => value ? new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(value)) : '—';
 function downloadCSV(name,headers,rows){
   const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';
   const csv=[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
@@ -23,7 +22,7 @@ export async function renderAnalyticsPage({sb,institutionId,container,fetchSubje
   const profileRes=candidateIds.length?await sb.from('profiles').select('user_id,full_name,email').in('user_id',candidateIds):{data:[],error:null};
   if(profileRes.error)throw profileRes.error;
   const profileMap=new Map((profileRes.data||[]).map(p=>[p.user_id,p.full_name||p.email||'Candidate']));
-  const scoreOf=r=>Number.isFinite(Number(r.percentage))?Number(r.percentage):(Number(r.max_score)>0?Number(r.total_score||0)/Number(r.max_score)*100:0);
+  const scoreOf=r=>r.percentage!==null&&r.percentage!==undefined&&Number.isFinite(Number(r.percentage))?Number(r.percentage):(Number(r.max_score)>0?Number(r.total_score||0)/Number(r.max_score)*100:0);
   const filterPeriod=(rows,range)=>{
     if(range==='all')return rows;
     const days=range==='30'?30:range==='90'?90:365, cutoff=Date.now()-days*86400000;
@@ -34,7 +33,7 @@ export async function renderAnalyticsPage({sb,institutionId,container,fetchSubje
     const mean=values.length?values.reduce((a,b)=>a+b,0)/values.length:0;
     const median=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):0;
     const deviation=values.length?Math.sqrt(values.reduce((sum,v)=>sum+(v-mean)**2,0)/values.length):0;
-    const passed=rows.filter(r=>['pass','passed'].includes(String(r.decision||'').toLowerCase())||scoreOf(r)>=(Number(examMap.get(r.exam_id)?.pass_mark_percent)||50)).length;
+    const passed=rows.filter(r=>{const decision=String(r.decision||'').toLowerCase();if(['pass','passed'].includes(decision))return true;if(['fail','failed'].includes(decision))return false;const configured=Number(examMap.get(r.exam_id)?.pass_mark_percent);return scoreOf(r)>=(Number.isFinite(configured)?configured:50);}).length;
     return {count:rows.length,mean,median,deviation,passed,passRate:rows.length?passed/rows.length*100:0,high:values.length?Math.max(...values):0,low:values.length?Math.min(...values):0};
   };
   const render=range=>{
