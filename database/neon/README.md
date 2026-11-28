@@ -81,7 +81,7 @@ New candidates and staff must first create their own Neon Auth account. An owner
 
 The live Supabase project was inactive and was not restored. No Supabase database backup was available in the repository, so historical users, candidate passwords, exam records and results have not been copied. Users will need to register again; previous examination history is not present in this clean Neon database.
 
-The original Supabase migration archive was not committed to GitHub. The Neon foundation was reconstructed from the live application contract and the recorded project documentation, then verified against Neon table metadata. Before production cutover, keep the database schema and all RPC definitions version-controlled as SQL migrations and test every workflow on the preview deployment.
+The original Supabase migration archive was not committed to GitHub. The Neon foundation was reconstructed from the live application contract and recorded project documentation, verified against Neon table metadata, and captured in `001-foundation.sql` so the new database can be rebuilt. Keep future schema and RPC changes in numbered SQL migrations and test every workflow on the preview deployment.
 
 ## Cutover checklist
 
