@@ -639,7 +639,7 @@ function showReviewSummary(){
   app.querySelector('.exam-screen').append(layer);
   const close=()=>layer.remove();$('#review-close',layer).addEventListener('click',close);$('#review-continue',layer).addEventListener('click',close);
   $('[data-review-index]',layer).forEach(button=>button.addEventListener('click',()=>{const i=Number(button.dataset.reviewIndex);if(!r.exam.allow_backtrack&&i<r.questionIndex){toast('This examination does not allow returning to earlier questions.');return;}r.questionIndex=i;renderExamRunner();}));
-  $('#review-confirm-submit',layer).addEventListener('click',()=>{const prompt=unanswered||flagged?'There are '+unanswered+' unanswered and '+flagged+' flagged question(s). Submit anyway?':'All questions have a response. Submit your examination?';if(!confirm(prompt))return;layer.remove();submitCandidateExam(false);});
+  $('#review-confirm-submit',layer).addEventListener('click',()=>{const prompt=unanswered||flagged?'There are '+unanswered+' unanswered and '+flagged+' flagged question(s). Submit anyway?':'All questions have a response. Submit your examination?';if(!confirm(prompt))return;layer.remove();submitCandidateExam(false,true);});
   $('#review-close',layer).focus();
 }
 function updateRunnerProgress(){
@@ -721,11 +721,11 @@ async function saveRunnerAnswer(q) {
   }
 }
 
-async function submitCandidateExam(auto) {
+async function submitCandidateExam(auto,reviewed=false) {
   const r=state.runner;if(!r||r.isSubmitting)return;
   const unanswered=r.questions.filter(q=>!hasAnswer(q)).length;const flagged=r.flags.size;
   const confirmation=unanswered||flagged?('You have '+unanswered+' unanswered question(s) and '+flagged+' question(s) marked for review. Submit your examination now?'): 'All questions have a response. Submit your examination now?';
-  if(!auto&&!confirm(confirmation+' You may not be able to change your answers afterwards.'))return;
+  if(!auto&&!reviewed&&!confirm(confirmation+' You may not be able to change your answers afterwards.'))return;
   r.isSubmitting=true;
   clearTimeout(state.savingAnswerTimer);
   const currentQuestion=r.questions[r.questionIndex];
