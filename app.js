@@ -41,6 +41,8 @@ async function boot() {
     auth: { adapter: SupabaseAuthAdapter(), url: CONFIG.neonAuthUrl },
     dataApi: { url: CONFIG.neonDataApiUrl }
   });
+  const recoveryToken = new URLSearchParams(location.search).get('token');
+  if (recoveryToken) { renderPasswordUpdate(); return; }
   state.sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       state.user=null; state.session=null; state.membership=null; state.role=null; state.institutionId=null;
@@ -101,8 +103,13 @@ async function handleAuthSubmit(event) {
       if(data.session){state.session=data.session;state.user=data.user;await enterWorkspace();}
       else renderAuth('login','Account created. Check your email to confirm your address, then sign in. Your institution administrator must assign your role.');
     } else if(mode==='reset') {
-      const {error}=await state.sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin}); if(error)throw error;
-      renderAuth('login','Password reset instructions have been sent if this email is registered.');
+      const response = await fetch(`${CONFIG.neonAuthUrl.replace(/\\/+$/,'')}/request-password-reset`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+        body:JSON.stringify({email,redirectTo:`${location.origin}/`})
+      });
+      const result = await response.json().catch(()=>({}));
+      if(!response.ok || result.error) throw new Error(result.message || result.error?.message || 'We could not send the reset email. Please try again.');
+      renderAuth('login','If an account exists for that email, password reset instructions have been sent. Check your inbox and spam folder.');
     } else {
       const {data,error}=await state.sb.auth.signInWithPassword({email,password}); if(error)throw error;
       state.session=data.session;state.user=data.user;await enterWorkspace();
@@ -129,12 +136,28 @@ function renderNoMembership(message='Your account is registered, but it has not 
 }
 
 function renderPasswordUpdate(message='') {
-  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for ${esc(state.user?.email||'your account')}.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto"><div class="field"><label>New password</label><input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button></form></div>`;
+  const token = new URLSearchParams(location.search).get('token');
+  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for your ETHAN CBT account.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}${!token?'<p>This reset link is missing or invalid. Request a new password reset link.</p>':''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto">${token?`<div class="field"><label>New password</label><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button>`:''}</form><button class="text-button" id="back-to-login" type="button">Return to sign in</button></div>`;
+  $('#back-to-login').addEventListener('click',()=>{history.replaceState({},document.title,location.pathname);renderAuth('login');});
+  if(!token)return;
   $('#password-update').addEventListener('submit',async event=>{
-    event.preventDefault();const d=new FormData(event.currentTarget);const password=String(d.get('password')||'');
+    event.preventDefault();const form=event.currentTarget;const d=new FormData(form);const password=String(d.get('password')||'');
+    if(password.length<8){renderPasswordUpdate('Use a password with at least 8 characters.');return;}
     if(password!==String(d.get('confirm')||'')){renderPasswordUpdate('The passwords do not match.');return;}
-    const {error}=await state.sb.auth.updateUser({password});if(error){renderPasswordUpdate(errorMessage(error));return;}
-    toast('Password updated.','success');await enterWorkspace();
+    const button=$('button[type="submit"]',form);button.disabled=true;button.textContent='Updating password…';
+    try {
+      const response=await fetch(`${CONFIG.neonAuthUrl.replace(/\\/+$/,'')}/reset-password`,{
+        method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+        body:JSON.stringify({newPassword:password,token})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok || result.error)throw new Error(result.message||result.error?.message||'This reset link is invalid or has expired. Request a new one.');
+      history.replaceState({},document.title,location.pathname);
+      renderAuth('login','Your password has been changed successfully. You can now sign in with your new password.');
+    } catch(error) {
+      button.disabled=false;button.textContent='Update password';
+      renderPasswordUpdate(error.message||'We could not update your password. Request a new reset link and try again.');
+    }
   });
 }
 
