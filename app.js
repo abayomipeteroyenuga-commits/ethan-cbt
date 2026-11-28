@@ -69,8 +69,8 @@ function renderAuth(mode='login', message='') {
         <div class="login-foot">© ${new Date().getFullYear()} Ethan Digital Academy · LEARN. BUILD. GROW. LEAD.</div>
       </section>
       <section class="login-panel">
-        <h2>${reset?'Reset your password':register?'Create a candidate account':'Welcome back'}</h2>
-        <p>${reset?'Enter your account email and we will send a password reset link.':register?'Create your ETHAN CBT account. Your institution must assign your role before you can access examinations.':'Sign in to your Ethan Digital Academy examination workspace.'}</p>
+        <h2>${reset?'Reset your password':register?'Create an account':'Welcome back'}</h2>
+        <p>${reset?'Enter your account email and we will send a password reset link.':register?'Create your ETHAN CBT account. Your institution access will be assigned securely after registration.':'Sign in to your Ethan Digital Academy examination workspace.'}</p>
         ${message?`<div class="form-error" style="margin-bottom:15px">${esc(message)}</div>`:''}
         <form id="auth-form" class="form-stack">
           ${register?`<div class="field"><label for="auth-name">Full name</label><input id="auth-name" name="full_name" autocomplete="name" required placeholder="Your full name"></div>`:''}
@@ -92,7 +92,7 @@ function renderAuth(mode='login', message='') {
 async function handleAuthSubmit(event) {
   event.preventDefault(); const form = new FormData(event.currentTarget); const button=$('#auth-submit');
   const email=String(form.get('email')||'').trim().toLowerCase(); const password=String(form.get('password')||'');
-  const mode = $('h2',app)?.textContent?.includes('Reset')?'reset':$('h2',app)?.textContent?.includes('Create a candidate')?'register':'login';
+  const mode = $('h2',app)?.textContent?.includes('Reset')?'reset':$('h2',app)?.textContent?.includes('Create an account')?'register':'login';
   button.disabled=true; button.textContent='Please wait…';
   try {
     if (mode==='register') {
