@@ -723,7 +723,7 @@ async function pageMyResults() {
 function pageSettings() {
   $('#page-content').innerHTML=`${pageHead('ACCOUNT & PLATFORM','Settings','Your Ethan CBT account and institution access.')}
     <div class="grid-two"><section class="panel"><div class="panel-head"><div><h3>Account information</h3><p>Current signed-in account</p></div></div><div class="panel-body"><div class="metric-row"><div class="metric"><b>${esc(roleLabel(state.role))}</b><span>Assigned role</span></div><div class="metric"><b>${esc(state.membership.institution_name)}</b><span>Institution</span></div></div><p class="small muted" style="margin-top:15px">${esc(state.user?.email)}</p><button class="danger-btn" id="settings-signout">Sign out of this device</button></div></section>
-    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Neon Data API: ${esc(CONFIG.neonDataApiUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">The client uses a publishable API key. Examination keys, timing and scoring remain server-side.</p></div></section></div>`;
+    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Neon Data API: ${esc(CONFIG.neonDataApiUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">Neon Auth sessions protect the Data API. Examination answer keys, timing and scoring remain server-side.</p></div></section></div>`;
   $('#settings-signout').addEventListener('click',signOut);
 }
 
