@@ -9,5 +9,25 @@
   "orientation": "any",
   "background_color": "#f4f7fb",
   "theme_color": "#102b55",
-  "icons": [{"src":"/assets/ethan-cbt-mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [
+    {
+      "src": "/assets/ethan-cbt-mark.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/ethan-cbt-mark.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
 }

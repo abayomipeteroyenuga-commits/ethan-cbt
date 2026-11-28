@@ -1,5 +1,5 @@
-const CACHE = 'ethan-cbt-v0.2.4-startup-watchdog';
-const SHELL = ['/', '/index.html', '/styles.css', '/config.js', '/app.js', '/manifest.webmanifest', '/assets/ethan-digital-academy-logo.png', '/assets/ethan-cbt-mark.svg'];
+const CACHE = 'ethan-cbt-v0.3.0-installable';
+const SHELL = ['/', '/index.html', '/styles.css', '/config.js', '/app.js', '/manifest.webmanifest', '/assets/ethan-cbt-mark.svg', '/assets/ethan-cbt-logo.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('ethan-cbt-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {

@@ -17,3 +17,10 @@
 .exam-network-status.is-offline{background:#fff0ef;border-color:#f0c6c3;color:#9f302d}
 .exam-network-status.is-reconnecting{background:#fff7e7;border-color:#ead6a8;color:#805b10}
 .exam-network-status.is-online{background:#e9f6f1;border-color:#b9e2d2;color:#176c55}
+
+/* Installable ETHAN CBT app controls */
+.pwa-install-button{position:fixed;right:20px;bottom:20px;z-index:1200;border:0;border-radius:999px;padding:13px 19px;background:#102b55;color:#fff;font-weight:750;font-size:13px;box-shadow:0 8px 28px rgba(16,43,85,.24);cursor:pointer}
+.pwa-install-button[hidden],.pwa-install-help[hidden]{display:none}
+.pwa-install-button:hover{background:#17447f}
+.pwa-install-help{position:fixed;right:20px;bottom:78px;z-index:1200;max-width:min(340px,calc(100vw - 40px));padding:12px 15px;border-radius:12px;background:#fff;color:#102b55;border:1px solid #d9e2ef;box-shadow:0 8px 28px rgba(16,43,85,.16);font-size:13px;line-height:1.5}
+@media(max-width:600px){.pwa-install-button{right:14px;bottom:14px;padding:12px 16px}.pwa-install-help{right:14px;bottom:70px}}
