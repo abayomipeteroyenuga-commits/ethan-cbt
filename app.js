@@ -83,7 +83,7 @@ function renderAuth(mode='login', message='') {
   app.innerHTML = `
     <div class="login-wrap">
       <section class="login-hero">
-        <div class="brand-lockup"><img src="/assets/ethan-digital-academy-logo.png" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
+        <div class="brand-lockup"><img src="/assets/ethan-cbt-logo.svg" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
         <div class="login-copy"><div class="login-kicker">EXAMINATION MANAGEMENT & DIGITAL ASSESSMENT</div><h1>Assess learning.<br><span>Measure progress.</span></h1><p>A professional computer-based testing platform for creating examinations, managing candidates and delivering dependable assessment experiences.</p></div>
         <div class="login-feature-grid"><div class="login-feature"><b>01 · CREATE</b><span>Build reusable question banks and structured examinations.</span></div><div class="login-feature"><b>02 · ASSESS</b><span>Run secure, timed computer-based tests.</span></div><div class="login-feature"><b>03 · IMPROVE</b><span>Mark, analyse and report learner performance.</span></div></div>
         <div class="login-foot">© ${new Date().getFullYear()} Ethan Digital Academy · LEARN. BUILD. GROW. LEAD.</div>
@@ -149,13 +149,13 @@ async function enterWorkspace() {
 }
 
 function renderNoMembership(message='Your account is registered, but it has not yet been added to an institution.') {
-  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Institution access pending</h2><p>${esc(message)}</p><p>Signed in as <b>${esc(state.user?.email)}</b></p><button class="primary-btn" id="pending-signout">Sign out</button></div>`;
+  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-cbt-logo.svg" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Institution access pending</h2><p>${esc(message)}</p><p>Signed in as <b>${esc(state.user?.email)}</b></p><button class="primary-btn" id="pending-signout">Sign out</button></div>`;
   $('#pending-signout').addEventListener('click',signOut);
 }
 
 function renderPasswordUpdate(message='') {
   const token = new URLSearchParams(location.search).get('token');
-  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for your ETHAN CBT account.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}${!token?'<p>This reset link is missing or invalid. Request a new password reset link.</p>':''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto">${token?`<div class="field"><label>New password</label><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button>`:''}</form><button class="text-button" id="back-to-login" type="button">Return to sign in</button></div>`;
+  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-cbt-logo.svg" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for your ETHAN CBT account.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}${!token?'<p>This reset link is missing or invalid. Request a new password reset link.</p>':''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto">${token?`<div class="field"><label>New password</label><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button>`:''}</form><button class="text-button" id="back-to-login" type="button">Return to sign in</button></div>`;
   $('#back-to-login').addEventListener('click',()=>{history.replaceState({},document.title,location.pathname);renderAuth('login');});
   if(!token)return;
   $('#password-update').addEventListener('submit',async event=>{
@@ -203,7 +203,7 @@ async function renderWorkspace() {
   const nav=state.role==='candidate'?candidateNav():staffNav();
   app.innerHTML=`<div class="app-layout">
     <aside class="sidebar" id="sidebar">
-      <div class="side-brand"><img src="/assets/ethan-digital-academy-logo.png" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
+      <div class="side-brand"><img src="/assets/ethan-cbt-logo.svg" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
       <div class="side-caption">${state.role==='candidate'?'CANDIDATE PORTAL':'EXAMINATION WORKSPACE'}</div>
       <nav class="nav-list">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-page="${id}"><span class="nav-icon">${icon}</span><span>${label}</span></button>`).join('')}</nav>
       <div class="nav-spacer"></div>
@@ -616,7 +616,7 @@ function renderExamRunner() {
   clearInterval(state.runnerTimer);const r=state.runner;if(!r)return;
   const q=r.questions[r.questionIndex];const remaining=Number(r.secondsLeft ?? r.session.remaining_seconds ?? 0);r.secondsLeft=remaining;
   app.innerHTML=`<div class="exam-screen"><div id="toast-root" class="toast-root"></div>
-    <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-digital-academy-logo.png" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
+    <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-cbt-logo.svg" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
     <div class="exam-title"><div><h1>${esc(r.exam.title)}</h1><p>Attempt ${r.session.attempt_number} · ${r.questions.length} question(s) · ${state.user?.email}</p></div><div class="timer"><small>TIME REMAINING</small><b id="exam-clock">${clock(remaining)}</b></div></div>
     <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="runner-progress"><div class="runner-progress-head"><b>Exam progress</b><span id="runner-progress-label">0 / ${r.questions.length} answered</span></div><div class="runner-progress-track"><span id="runner-progress-bar"></span></div><div class="runner-progress-stats"><span id="runner-answered-count">Answered 0</span><span id="runner-unanswered-count">Unanswered ${r.questions.length}</span><span id="runner-flagged-count">For review 0</span></div></div><button class="btn full-btn" id="review-unanswered" type="button">Review next unanswered</button><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
     <div class="exam-bottom"><span>ETHAN CBT · Ethan Digital Academy</span><span>Do not close this page until your answers have been submitted.</span></div>
