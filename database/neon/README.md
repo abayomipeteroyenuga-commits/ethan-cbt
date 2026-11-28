@@ -43,7 +43,7 @@ The database has the following 17 institution-scoped application tables:
 16. exam_events
 17. audit_logs
 
-Neon Auth manages its own `neon_auth` schema. The public `profiles` table is created lazily for a signed-in user by the `get_my_memberships` RPC using verified JWT claims.
+Neon Auth manages its own `neon_auth` schema. The public `profiles` table is created lazily for a signed-in user by the `get_my_memberships` RPC, which reads the matching identity from Neon Auth's own user table inside a security-definer helper.
 
 ## Database security
 
@@ -79,7 +79,7 @@ New candidates and staff must first create their own Neon Auth account. An owner
 
 ## Migration notes
 
-The live Supabase project was inactive and was not restored. No Supabase database backup was available in the repository, so historical users, candidate passwords, exam records and results have not been copied. Users will need to register again; previous examination history is not present in this clean Neon database.
+The migration scripts are applied in order: `001-foundation.sql`, then `002-profile-from-neon-auth.sql`. The live Supabase project was inactive and was not restored. No Supabase database backup was available in the repository, so historical users, candidate passwords, exam records and results have not been copied. Users will need to register again; previous examination history is not present in this clean Neon database.
 
 The original Supabase migration archive was not committed to GitHub. The Neon foundation was reconstructed from the live application contract and recorded project documentation, verified against Neon table metadata, and captured in `001-foundation.sql` so the new database can be rebuilt. Keep future schema and RPC changes in numbered SQL migrations and test every workflow on the preview deployment.
 
