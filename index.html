@@ -13,7 +13,19 @@
 <body>
   <div id="app"><div class="boot"><img src="/assets/ethan-digital-academy-logo.png" alt=""><b>ETHAN CBT</b><span>Preparing your examination workspace…</span></div></div>
   <div id="toast-root" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="/app.js"></script>
+  <script>
+    // Show a useful recovery screen if the module or a remote dependency fails before app.js starts.
+    window.__ethanCbtModuleLoaded = false;
+    window.setTimeout(() => {
+      if (!window.__ethanCbtModuleLoaded) {
+        const root = document.getElementById('app');
+        if (root && root.querySelector('.boot')) {
+          root.innerHTML = '<div style="max-width:560px;margin:12vh auto;padding:32px;text-align:center;font-family:Arial,sans-serif;color:#102b55"><h2>ETHAN CBT could not finish loading</h2><p>A required application file could not be loaded. Please refresh the page or open it in a private browser window.</p><button onclick="location.reload()" style="padding:12px 22px;background:#102b55;color:white;border:0;border-radius:8px;cursor:pointer">Reload ETHAN CBT</button><p style="font-size:12px;color:#64748b;margin-top:18px">If this continues, contact Ethan Digital Academy support.</p></div>';
+        }
+      }
+    }, 12000);
+  </script>
+  <script type="module" src="/app.js" onload="window.__ethanCbtModuleLoaded=true"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
