@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
+import { createClient, SupabaseAuthAdapter } from 'https://esm.sh/@neondatabase/neon-js@0.1.0';
 import { CONFIG } from './config.js';
 import { renderAnalyticsPage } from './analytics.js';
 
@@ -37,8 +37,9 @@ function errorMessage(error) {
 }
 
 async function boot() {
-  state.sb = createClient(CONFIG.supabaseUrl, CONFIG.supabasePublishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  state.sb = createClient({
+    auth: { adapter: SupabaseAuthAdapter(), url: CONFIG.neonAuthUrl },
+    dataApi: { url: CONFIG.neonDataApiUrl }
   });
   state.sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
@@ -139,7 +140,7 @@ function renderPasswordUpdate(message='') {
 
 async function signOut() {
   clearInterval(state.runnerTimer);state.runner=null;
-  const {error}=await state.sb.auth.signOut({scope:'local'});
+  const {error}=await state.sb.auth.signOut();
   if(error) { toast(errorMessage(error),'error'); return; }
   state.user=null;state.session=null;state.membership=null;state.role=null;state.institutionId=null;
   renderAuth('login');toast('You have signed out securely.','success');
@@ -477,7 +478,7 @@ async function openAssignModal(examId) {
   if(!candidates.length){toast('No active candidate accounts are assigned yet. Add a registered candidate account in Candidates & staff first.','error');return;}
   modal('Assign candidates to examination',`<form id="assign-form"><div class="notice-strip">Select the candidates who should receive this examination.</div><div class="question-editor-list" style="margin-top:12px">${candidates.map(c=>`<label class="question-pick"><input type="checkbox" name="candidate_ids" value="${c.user_id}"><span><b>${esc(c.full_name||c.email||c.user_id)}</b><small>${esc(c.email||'')}</small></span></label>`).join('')}</div></form>`,async()=>{
     const ids=new FormData($('#assign-form')).getAll('candidate_ids');if(!ids.length)throw new Error('Select at least one candidate.');
-    const rows=ids.map(candidate_user_id=>({exam_id:examId,candidate_user_id,assigned_by:state.user.id}));
+    const rows=ids.map(candidate_user_id=>({institution_id:state.institutionId,exam_id:examId,candidate_user_id,assigned_by:state.user.id}));
     const {error}=await state.sb.from('candidate_assignments').upsert(rows,{onConflict:'exam_id,candidate_user_id',ignoreDuplicates:true});if(error)throw error;
     closeModal();toast(`${ids.length} candidate(s) assigned.`, 'success');await loadPage();
   });
@@ -722,7 +723,7 @@ async function pageMyResults() {
 function pageSettings() {
   $('#page-content').innerHTML=`${pageHead('ACCOUNT & PLATFORM','Settings','Your Ethan CBT account and institution access.')}
     <div class="grid-two"><section class="panel"><div class="panel-head"><div><h3>Account information</h3><p>Current signed-in account</p></div></div><div class="panel-body"><div class="metric-row"><div class="metric"><b>${esc(roleLabel(state.role))}</b><span>Assigned role</span></div><div class="metric"><b>${esc(state.membership.institution_name)}</b><span>Institution</span></div></div><p class="small muted" style="margin-top:15px">${esc(state.user?.email)}</p><button class="danger-btn" id="settings-signout">Sign out of this device</button></div></section>
-    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Supabase project: ${esc(CONFIG.supabaseUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">The client uses a publishable API key. Examination keys, timing and scoring remain server-side.</p></div></section></div>`;
+    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Neon Data API: ${esc(CONFIG.neonDataApiUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">The client uses a publishable API key. Examination keys, timing and scoring remain server-side.</p></div></section></div>`;
   $('#settings-signout').addEventListener('click',signOut);
 }
 
