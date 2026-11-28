@@ -535,7 +535,7 @@ async function pageMembers() {
 }
 function memberRows(list){return list.map(m=>`<tr><td><strong>${esc(m.full_name||m.email||m.user_id)}</strong><div class="small muted">${esc(m.email||'')}</div></td><td>${esc(roleLabel(m.role))}</td><td><span class="status ${esc(m.status)}">${esc(m.status)}</span></td><td>${dateShort(m.joined_at)}</td></tr>`).join('')||`<tr><td colspan="4">${tableEmpty('No members assigned','Assign your first administrator, candidate, examiner or invigilator.')}</td></tr>`;}
 function openMemberModal() {
-  modal('Assign a registered account',`<form id="member-form" class="form-grid"><div class="field full"><label>Account email</label><input type="email" name="email" required placeholder="person@example.com"><small>The account must already exist in this ETHAN CBT Supabase project.</small></div><div class="field"><label>Full name (optional)</label><input name="full_name" placeholder="Person's full name"></div><div class="field"><label>Role</label><select name="role"><option value="candidate">Candidate</option><option value="question_setter">Question setter</option><option value="examiner">Examiner</option><option value="invigilator">Invigilator</option>${state.role==='owner'?'<option value="admin">Administrator</option>':''}</select></div><div class="field full"><label>Membership status</label><select name="status"><option value="active">Active</option><option value="suspended">Suspended</option></select></div></form>`,async()=>{
+  modal('Assign a registered account',`<form id="member-form" class="form-grid"><div class="field full"><label>Account email</label><input type="email" name="email" required placeholder="person@example.com"><small>The account must already exist in ETHAN CBT.</small></div><div class="field"><label>Full name (optional)</label><input name="full_name" placeholder="Person's full name"></div><div class="field"><label>Role</label><select name="role"><option value="candidate">Candidate</option><option value="question_setter">Question setter</option><option value="examiner">Examiner</option><option value="invigilator">Invigilator</option>${state.role==='owner'?'<option value="admin">Administrator</option>':''}</select></div><div class="field full"><label>Membership status</label><select name="status"><option value="active">Active</option><option value="suspended">Suspended</option></select></div></form>`,async()=>{
     const f=$('#member-form');if(!f.reportValidity())return false;const d=new FormData(f);
     const {data,error}=await state.sb.rpc('manage_institution_member',{p_institution_id:state.institutionId,p_email:String(d.get('email')).trim(),p_role:String(d.get('role')),p_full_name:String(d.get('full_name')||'').trim()||null,p_status:String(d.get('status'))});if(error)throw error;
     closeModal();state.members=[];toast(`${data?.email||'Account'} assigned as ${data?.role||'member'}.`,'success');await loadPage();
@@ -543,7 +543,7 @@ function openMemberModal() {
 }
 
 async function pageResults() {
-  const {data,error}=await state.sb.from('exam_results').select('*').order('created_at',{ascending:false}).limit(200);if(error)throw error;
+  const {data,error}=await state.sb.from('exam_results').select('*').eq('institution_id',state.institutionId).order('created_at',{ascending:false}).limit(200);if(error)throw error;
   const rows=data||[];const examIds=[...new Set(rows.map(r=>r.exam_id))];const userIds=[...new Set(rows.map(r=>r.candidate_user_id))];
   const [exams,profiles]=await Promise.all([
     examIds.length?state.sb.from('exams').select('id,title').in('id',examIds):Promise.resolve({data:[],error:null}),
@@ -551,7 +551,7 @@ async function pageResults() {
   ]);if(exams.error)throw exams.error;if(profiles.error)throw profiles.error;
   const em=new Map((exams.data||[]).map(e=>[e.id,e.title]));const pm=new Map((profiles.data||[]).map(p=>[p.user_id,p.full_name||p.email||p.user_id]));
   const html=rows.map(r=>`<tr><td><strong>${esc(pm.get(r.candidate_user_id)||'Candidate')}</strong></td><td>${esc(em.get(r.exam_id)||'Examination')}</td><td>${Number(r.total_score).toFixed(2)} / ${Number(r.max_score).toFixed(2)}</td><td>${Number(r.percentage||0).toFixed(1)}%</td><td><span class="status ${esc(r.decision)}">${esc(r.decision)}</span></td><td><span class="status ${r.is_published?'active':'pending'}">${r.is_published?'published':'withheld'}</span></td><td>${dateShort(r.graded_at||r.created_at)}</td></tr>`).join('');
-  const {data:pending,error:pendingError}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,submitted_at,status').eq('status','grading').order('submitted_at',{ascending:true});if(pendingError)throw pendingError;
+  const {data:pending,error:pendingError}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,submitted_at,status').eq('institution_id',state.institutionId).eq('status','grading').order('submitted_at',{ascending:true});if(pendingError)throw pendingError;
   $('#page-content').innerHTML=`${pageHead('ASSESSMENT OUTCOMES','Results & marking','Review scores, complete written-response marking and release results when approved.')}
   <section class="panel" style="margin-bottom:15px"><div class="panel-head"><div><h3>Pending manual marking</h3><p>${(pending||[]).length} submitted session(s) require examiner attention</p></div></div><div class="panel-body"><div class="cards-list">${(pending||[]).map(s=>`<div class="list-card"><div><h4>Session ${esc(s.id.slice(0,8))}</h4><p>${dateTime(s.submitted_at)} · Manual marking in progress</p></div><button class="btn btn-primary" data-mark="${s.id}">Open marking</button></div>`).join('')||'<div class="empty">No answers are awaiting manual marking.</div>'}</div></div></section>
   <section class="panel"><div class="panel-head"><div><h3>Examination results</h3><p>${rows.filter(r=>r.is_published).length} published · ${rows.filter(r=>!r.is_published).length} withheld or awaiting release</p></div><button class="btn" id="export-results">Export CSV</button></div><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Examination</th><th>Score</th><th>Percentage</th><th>Decision</th><th>Release</th><th>Graded</th></tr></thead><tbody>${html||`<tr><td colspan="7">${tableEmpty('No examination results yet','Results appear here after submission, grading and publication.')}</td></tr>`}</tbody></table></div></section>`;
@@ -581,12 +581,12 @@ async function pageAnalytics() {
 }
 
 async function pageInvigilation() {
-  const {data:sessions,error}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,started_at,deadline_at,status,attempt_number').eq('status','in_progress').order('started_at',{ascending:true});if(error)throw error;
+  const {data:sessions,error}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,started_at,deadline_at,status,attempt_number').eq('institution_id',state.institutionId).eq('status','in_progress').order('started_at',{ascending:true});if(error)throw error;
   const examIds=[...new Set((sessions||[]).map(s=>s.exam_id))];const userIds=[...new Set((sessions||[]).map(s=>s.candidate_user_id))];
   const [exams,profiles,events]=await Promise.all([
     examIds.length?state.sb.from('exams').select('id,title').in('id',examIds):Promise.resolve({data:[],error:null}),
     userIds.length?state.sb.from('profiles').select('user_id,full_name,email').in('user_id',userIds):Promise.resolve({data:[],error:null}),
-    state.sb.from('exam_events').select('session_id,event_type,occurred_at').order('occurred_at',{ascending:false}).limit(40)
+    state.sb.from('exam_events').select('session_id,event_type,occurred_at').eq('institution_id',state.institutionId).order('occurred_at',{ascending:false}).limit(40)
   ]);if(exams.error)throw exams.error;if(profiles.error)throw profiles.error;if(events.error)throw events.error;
   const em=new Map((exams.data||[]).map(x=>[x.id,x.title]));const pm=new Map((profiles.data||[]).map(x=>[x.user_id,x.full_name||x.email||x.user_id]));
   $('#page-content').innerHTML=`${pageHead('EXAMINATION SUPERVISION','Live invigilation','View active examination sessions and recorded integrity events.')}
