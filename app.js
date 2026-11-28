@@ -81,7 +81,7 @@ function renderAuth(mode='login', message='') {
         </form>
         <div class="login-divider">ETHAN DIGITAL ACADEMY</div>
         <div class="notice">Candidate accounts must be assigned to an examination group by an authorised Ethan CBT administrator before exams become available.</div>
-        <p style="margin:20px 0 0;text-align:center;font-size:10px;color:#8895a6">${register?'Already registered?':reset?'Remember your password?':'New candidate?'} <button class="text-button" id="auth-switch" type="button">${register||reset?'Return to sign in':'Create a candidate account'}</button></p>
+        <p style="margin:20px 0 0;text-align:center;font-size:10px;color:#8895a6">${register?'Already registered?':reset?'Remember your password?' :'New user?'} <button class="text-button" id="auth-switch" type="button">${register||reset?'Return to sign in':'Create an account'}</button></p>
       </section>
     </div>`;
   $('#auth-form').addEventListener('submit',handleAuthSubmit);
