@@ -1,4 +1,4 @@
-import { createClient, SupabaseAuthAdapter } from 'https://esm.sh/@neondatabase/neon-js@0.1.0';
+import { createClient, SupabaseAuthAdapter } from 'https://cdn.jsdelivr.net/npm/@neondatabase/neon-js@0.1.0/+esm';
 import { CONFIG } from './config.js';
 import { renderAnalyticsPage } from './analytics.js';
 
