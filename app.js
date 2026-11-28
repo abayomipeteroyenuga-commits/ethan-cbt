@@ -119,7 +119,7 @@ async function handleAuthSubmit(event) {
       if(data.session){state.session=data.session;state.user=data.user;await enterWorkspace();}
       else renderAuth('login','Account created. Check your email to confirm your address, then sign in. Your institution administrator must assign your role.');
     } else if(mode==='reset') {
-      const response = await fetch(`${CONFIG.neonAuthUrl.replace(/\\/+$/,'')}/request-password-reset`, {
+      const response = await fetch(`${CONFIG.neonAuthUrl.replace(/\/+$/,'')}/request-password-reset`, {
         method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
         body:JSON.stringify({email,redirectTo:`${location.origin}/`})
       });
@@ -162,7 +162,7 @@ function renderPasswordUpdate(message='') {
     if(password!==String(d.get('confirm')||'')){renderPasswordUpdate('The passwords do not match.');return;}
     const button=$('button[type="submit"]',form);button.disabled=true;button.textContent='Updating password…';
     try {
-      const response=await fetch(`${CONFIG.neonAuthUrl.replace(/\\/+$/,'')}/reset-password`,{
+      const response=await fetch(`${CONFIG.neonAuthUrl.replace(/\/+$/,'')}/reset-password`,{
         method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
         body:JSON.stringify({newPassword:password,token})
       });
