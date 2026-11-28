@@ -14,16 +14,19 @@
   <div id="app"><div class="boot"><img src="/assets/ethan-digital-academy-logo.png" alt=""><b>ETHAN CBT</b><span>Preparing your examination workspace…</span></div></div>
   <div id="toast-root" aria-live="polite" aria-atomic="true"></div>
   <script>
-    // Show a useful recovery screen if the module or a remote dependency fails before app.js starts.
+    // Startup watchdog: never leave users on the branded splash screen indefinitely.
     window.__ethanCbtModuleLoaded = false;
-    window.setTimeout(() => {
-      if (!window.__ethanCbtModuleLoaded) {
-        const root = document.getElementById('app');
-        if (root && root.querySelector('.boot')) {
-          root.innerHTML = '<div style="max-width:560px;margin:12vh auto;padding:32px;text-align:center;font-family:Arial,sans-serif;color:#102b55"><h2>ETHAN CBT could not finish loading</h2><p>A required application file could not be loaded. Please refresh the page or open it in a private browser window.</p><button onclick="location.reload()" style="padding:12px 22px;background:#102b55;color:white;border:0;border-radius:8px;cursor:pointer">Reload ETHAN CBT</button><p style="font-size:12px;color:#64748b;margin-top:18px">If this continues, contact Ethan Digital Academy support.</p></div>';
-        }
+    window.__ethanCbtStartupError = '';
+    window.addEventListener('error', function (event) {
+      if (event && event.message) window.__ethanCbtStartupError = event.message;
+    });
+    window.setTimeout(function () {
+      var root = document.getElementById('app');
+      var splash = root && root.querySelector('.boot');
+      if (splash) {
+        root.innerHTML = '<main style="max-width:600px;margin:10vh auto;padding:32px;text-align:center;font-family:Arial,sans-serif;color:#102b55;background:#fff;border-radius:16px"><img src="/assets/ethan-digital-academy-logo.png" alt="Ethan Digital Academy" style="width:180px;max-width:70%;object-fit:contain"><h2>ETHAN CBT is taking longer than expected</h2><p>The application could not complete startup. Your account and examination data have not been changed.</p><p style="color:#64748b;font-size:13px">Please reload once. If the problem continues, share this screen with Ethan Digital Academy support.</p><button onclick="location.reload()" style="padding:13px 24px;background:#102b55;color:#fff;border:0;border-radius:8px;cursor:pointer">Reload ETHAN CBT</button></main>';
       }
-    }, 12000);
+    }, 5000);
   </script>
   <script type="module" src="/app.js" onload="window.__ethanCbtModuleLoaded=true"></script>
   <script>
