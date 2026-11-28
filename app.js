@@ -621,13 +621,26 @@ function renderExamRunner() {
     <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="runner-progress"><div class="runner-progress-head"><b>Exam progress</b><span id="runner-progress-label">0 / ${r.questions.length} answered</span></div><div class="runner-progress-track"><span id="runner-progress-bar"></span></div><div class="runner-progress-stats"><span id="runner-answered-count">Answered 0</span><span id="runner-unanswered-count">Unanswered ${r.questions.length}</span><span id="runner-flagged-count">For review 0</span></div></div><button class="btn full-btn" id="review-unanswered" type="button">Review next unanswered</button><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
     <div class="exam-bottom"><span>ETHAN CBT · Ethan Digital Academy</span><span>Do not close this page until your answers have been submitted.</span></div>
   </div>`;
-  $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',()=>submitCandidateExam(false));
+  $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',showReviewSummary);
   $$('[data-q-index]').forEach(b=>b.addEventListener('click',()=>{if(!r.exam.allow_backtrack&&Number(b.dataset.qIndex)<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=Number(b.dataset.qIndex);renderExamRunner();}));
   bindRunnerQuestion();
   updateRunnerProgress();
   $('#review-unanswered')?.addEventListener('click',()=>{const next=r.questions.findIndex(item=>!hasAnswer(item));if(next<0)return toast('All questions have a response.');if(!r.exam.allow_backtrack&&next<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=next;renderExamRunner();});
   state.runnerTimer=setInterval(async()=>{if(!state.runner)return;state.runner.secondsLeft=Math.max(0,Number(state.runner.secondsLeft||0)-1);const el=$('#exam-clock');if(el)el.textContent=clock(state.runner.secondsLeft);if(state.runner.secondsLeft===0){clearInterval(state.runnerTimer);await submitCandidateExam(true);}},1000);
   document.removeEventListener('visibilitychange',handleVisibility);document.addEventListener('visibilitychange',handleVisibility);
+}
+function showReviewSummary(){
+  const r=state.runner;if(!r)return;
+  const answered=r.questions.filter(hasAnswer).length,unanswered=r.questions.length-answered,flagged=r.flags.size;
+  const rows=r.questions.map((q,i)=>'<button type="button" class="review-row" data-review-index="'+i+'"><span class="review-row-number">Q'+(i+1)+'</span><span class="review-row-text">'+esc(q.prompt)+'</span><span class="review-row-status '+(hasAnswer(q)?'is-answered':'is-unanswered')+'">'+(hasAnswer(q)?'Answered':'Unanswered')+(r.flags.has(i)?' · Flagged':'')+'</span></button>').join('');
+  const layer=document.createElement('div');layer.className='review-overlay';layer.id='exam-review-overlay';
+  layer.innerHTML='<section class="review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-title"><div class="review-dialog-head"><div><span class="eyebrow">EXAMINATION CHECK</span><h2 id="review-title">Review your answers</h2><p>Check unanswered and flagged questions before submitting.</p></div><button type="button" class="review-close" id="review-close" aria-label="Close review">×</button></div><div class="review-summary-stats"><div><b>'+answered+'</b><span>Answered</span></div><div><b>'+unanswered+'</b><span>Unanswered</span></div><div><b>'+flagged+'</b><span>Flagged</span></div></div><div class="review-list" aria-label="Question status">'+rows+'</div><div class="review-dialog-foot"><button type="button" class="btn" id="review-continue">Continue examination</button><button type="button" class="primary-btn" id="review-confirm-submit">Submit examination</button></div></section>';
+  layer.addEventListener('click',e=>{if(e.target===layer)layer.remove();});
+  app.querySelector('.exam-screen').append(layer);
+  const close=()=>layer.remove();$('#review-close',layer).addEventListener('click',close);$('#review-continue',layer).addEventListener('click',close);
+  $('[data-review-index]',layer).forEach(button=>button.addEventListener('click',()=>{const i=Number(button.dataset.reviewIndex);if(!r.exam.allow_backtrack&&i<r.questionIndex){toast('This examination does not allow returning to earlier questions.');return;}r.questionIndex=i;renderExamRunner();}));
+  $('#review-confirm-submit',layer).addEventListener('click',()=>{const prompt=unanswered||flagged?'There are '+unanswered+' unanswered and '+flagged+' flagged question(s). Submit anyway?':'All questions have a response. Submit your examination?';if(!confirm(prompt))return;layer.remove();submitCandidateExam(false);});
+  $('#review-close',layer).focus();
 }
 function updateRunnerProgress(){
   const r=state.runner;if(!r)return;
