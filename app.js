@@ -494,10 +494,10 @@ function openCreateExam() {
     const opens=String(d.get('opens_at')||'');const closes=String(d.get('closes_at')||'');
     const exam={institution_id:state.institutionId,subject_id:String(d.get('subject_id')||'')||null,title,
       exam_code:String(d.get('exam_code')||'').trim()||null,instructions:String(d.get('instructions')||'').trim()||null,
-      duration_minutes:Number(d.get('duration_minutes')),pass_mark_percent:Number(d.get('pass_mark_percent')||50),
+      duration_minutes:Number(d.get('duration_minutes')),pass_mark:Number(d.get('pass_mark_percent')||50),
       max_attempts:Number(d.get('max_attempts')||1),opens_at:opens?new Date(opens).toISOString():null,closes_at:closes?new Date(closes).toISOString():null,
       shuffle_questions:d.get('shuffle_questions')==='on',shuffle_options:d.get('shuffle_options')==='on',allow_backtrack:d.get('allow_backtrack')==='on',
-      publish_results:d.get('publish_results')==='on',status:'draft',created_by:state.user.id};
+      show_results:d.get('publish_results')==='on',status:'draft',created_by:state.user.id};
     const {data:created,error}=await state.sb.from('exams').insert(exam).select('id').single();if(error)throw error;
     if(questionIds.length){const links=questionIds.map((id,index)=>({exam_id:created.id,question_id:id,question_order:index+1,points:Number(d.get(`points_${id}`)||1)}));const {error:linkError}=await state.sb.from('exam_questions').insert(links);if(linkError)throw linkError;}
     closeModal();toast('Examination saved as draft. Review and publish when ready.','success');await loadPage();

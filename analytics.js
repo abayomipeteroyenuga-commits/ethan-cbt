@@ -10,7 +10,7 @@ function downloadCSV(name,headers,rows){
 export async function renderAnalyticsPage({sb,institutionId,container,fetchSubjects}){
   const [resultsRes,examsRes,subjects]=await Promise.all([
     sb.from('exam_results').select('id,exam_id,candidate_user_id,total_score,max_score,percentage,decision,is_published,graded_at,created_at,institution_id').eq('institution_id',institutionId).order('created_at',{ascending:false}).limit(2000),
-    sb.from('exams').select('id,title,subject_id,pass_mark_percent').eq('institution_id',institutionId),
+    sb.from('exams').select('id,title,subject_id,pass_mark').eq('institution_id',institutionId),
     fetchSubjects()
   ]);
   if(resultsRes.error)throw resultsRes.error;
@@ -33,7 +33,7 @@ export async function renderAnalyticsPage({sb,institutionId,container,fetchSubje
     const mean=values.length?values.reduce((a,b)=>a+b,0)/values.length:0;
     const median=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):0;
     const deviation=values.length?Math.sqrt(values.reduce((sum,v)=>sum+(v-mean)**2,0)/values.length):0;
-    const passed=rows.filter(r=>{const decision=String(r.decision||'').toLowerCase();if(['pass','passed'].includes(decision))return true;if(['fail','failed'].includes(decision))return false;const configured=Number(examMap.get(r.exam_id)?.pass_mark_percent);return scoreOf(r)>=(Number.isFinite(configured)?configured:50);}).length;
+    const passed=rows.filter(r=>{const decision=String(r.decision||'').toLowerCase();if(['pass','passed'].includes(decision))return true;if(['fail','failed'].includes(decision))return false;const configured=Number(examMap.get(r.exam_id)?.pass_mark);return scoreOf(r)>=(Number.isFinite(configured)?configured:50);}).length;
     return {count:rows.length,mean,median,deviation,passed,passRate:rows.length?passed/rows.length*100:0,high:values.length?Math.max(...values):0,low:values.length?Math.min(...values):0};
   };
   const render=range=>{
