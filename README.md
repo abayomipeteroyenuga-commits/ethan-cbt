@@ -1,124 +1,77 @@
-# ETHAN CBT v0.2.1 — Live-connected application build
+# ETHAN CBT — Computer-Based Testing
 
 **Product:** ETHAN CBT  
-**Issuer / institution:** Ethan Digital Academy  
-**Parent company:** ALLON-MAADIAH INTERNATIONAL LIMITED (RC 1364788)  
+**Institution:** Ethan Digital Academy  
 **Tagline:** PREPARE. ASSESS. EXCEL.  
-**Planned application URL:** `https://cbt.ethandigitalacademy.org`
+**Production domain:** https://cbt.ethandigitalacademy.org
 
-ETHAN CBT is a computer-based testing and examination management application. This build replaces the earlier demonstration-only prototype with a Supabase-connected application.
+ETHAN CBT is an institution-scoped computer-based testing platform for question authoring, examination delivery, candidate management, marking, results, analytics and invigilation.
 
-## Connected backend
+## Current architecture
 
-- Supabase project: `ethan-cbt`
-- Project reference: `juumaqmkcmfpexgpzpfy`
-- Region: Europe West (Ireland)
-- Database: PostgreSQL 17
-- Project URL: `https://juumaqmkcmfpexgpzpfy.supabase.co`
-- Client key: Supabase publishable key in `config.js`
+- Frontend: Vite static web application / installable PWA
+- Hosting: Vercel
+- Authentication: Neon Auth (Better Auth)
+- Database: Neon PostgreSQL 17
+- Browser data access: Neon Data API through the Neon Supabase-compatible client adapter
+- Institution: Ethan Digital Academy (`ethan-digital-academy`)
 
-The browser configuration contains only a publishable key. **Never add a Supabase secret or service-role key to `config.js`, GitHub, or any client-side file.**
+Only public service endpoints belong in `config.js`. Never place database passwords, privileged API keys, service credentials or private tokens in browser code.
 
-The project was provisioned separately from ETHAN CERTIFICATE. It has 17 public tables, all with Row Level Security enabled. No anonymous table grants were found. Public RPC execution is denied; application RPCs are available to authenticated users and enforce their own user, institution, candidate-session or staff-role checks.
+## Workspace features
 
-## Current connected features
+- Email/password registration, sign-in, sign-out and password recovery
+- Institution membership and role-based navigation
+- Roles: owner, administrator, question setter, invigilator, examiner and candidate
+- Overview dashboard and subject management
+- Reusable question banks and question authoring
+- Six question types: single choice, multiple choice, true/false, short answer, fill in the blank and essay
+- CSV question template and bulk import (up to 500 rows per batch)
+- Exam creation, scheduling, draft/publish flow, question selection, shuffle settings and candidate assignment
+- Candidate exam list, server-controlled timing, session resume, answer autosave and reconnect retry
+- Answer review, unanswered/flagged summary and submission
+- Objective scoring, examiner marking, result release and CSV export
+- Performance analytics, print report and CSV export
+- Live session and integrity-event monitoring
+- PWA install prompt and service-worker application shell
 
-### Identity and access
-- Email/password sign-in and sign-out.
-- Candidate account registration (subject to the Supabase Auth email-confirmation and signup settings).
-- Password reset email flow and password-update screen.
-- Institution membership and role resolution.
-- Owner, administrator, question setter, invigilator, examiner and candidate roles.
-- Owner/admin assignment of an existing CBT account to an institution role.
-- Sign-out in the dashboard top bar and sidebar.
+## Security and assessment integrity
 
-### Administrator / staff workspace
-- Live dashboard counts.
-- Subject creation and listing.
-- Question-bank creation and listing.
-- Atomic question creation with marking key stored separately from candidate content.
-- Single-choice, multiple-choice, true/false, short-answer, fill-in-the-blank and essay questions.
-- Examination creation, question selection, scheduling, publishing and candidate assignment.
-- Candidate and staff membership management.
-- Active-session and integrity-event monitoring.
-- Results review, manual essay/short-answer marking, CSV result export and controlled result release.
+The Neon database currently contains 17 application tables. A live metadata audit confirmed RLS is enabled on all 17. The 13 application RPCs are present and configured as security-definer functions with fixed search paths. Their individual authorization and session checks still require role-by-role negative and positive testing.
 
-### Question bank import
-- Bulk import up to 500 questions per CSV batch from the question-bank workspace.
-- Downloadable CSV template with supported question types, subject and bank matching, option labels, correct-answer labels, accepted written answers, explanations and marking notes.
-- Each row is created through the existing `create_question_with_key` RPC so answer keys remain protected by the same server-side authoring path as manually entered questions.
-- Import reports identify failed row numbers and reasons; successfully imported rows are retained if another row fails.
+Candidate question snapshots are delivered through the exam-session RPC. Correct answer keys are stored separately. Candidate answer writes, session timing, submission and objective scoring are handled through database functions. Candidate result visibility is gated by release state. Browser visibility and network events are signals for human review, not proof of misconduct.
 
-### Candidate workspace
-- Assigned examination list.
-- Server-controlled exam start/resume and deadline.
-- Candidate-safe question delivery.
-- Saved-answer recovery on resume.
-- Per-question save queue so rapid navigation cannot overwrite a different question’s pending save.
-- Manual submission flushes all answered questions before submission; failed saves are surfaced to the candidate.
-- Automatic answer saving for selected options and debounced written responses.
-- Question navigator and review flags.
-- Server-side submission and objective scoring.
-- Published-results view.
+## Current deployment workflow
 
-## Important examination integrity design
+- Work branch: `feature/neon-backend`
+- Vercel project: `ethan-cbt`
+- Preview alias: https://ethan-cbt-git-feature-neon-backend-pastor-abayomi-bible-stories.vercel.app
+- Production domain remains separate and unchanged.
+- Build: `npm run build`
+- Output directory: `dist`
 
-- Correct answers live in `question_answer_keys`, separate from questions and options.
-- Candidate question content is delivered through `get_exam_session()` for that candidate's active session.
-- Candidate answer saving verifies the session owner, question membership and server deadline.
-- `submit_exam()` calculates objective marks on the server.
-- Essays and unkeyed short answers are sent for manual marking.
-- Candidates cannot read their post-submission answer rows or unpublished result rows.
-- Results can be released immediately by exam configuration or later by an owner/admin.
-- Activity monitoring records browser visibility and network events. These are indicators for human review, not proof of misconduct.
+Do not merge the open migration pull requests, change production aliases, or move the production domain without explicit approval.
 
-This is **not a fully offline examination client**. The candidate interface can recover after a connection returns and can resume from server-saved responses, but a network connection is required for live server-side saving and submission.
+## Verified limitations / outstanding work
 
-## Roles and controls
+- Browser end-to-end testing with real owner, administrator, question setter, examiner, invigilator and candidate accounts is not yet complete.
+- The Neon database currently has no subjects, banks, questions, exams, assignments, sessions, answers or results. Only the institution and one membership record are present, so complete exam workflows cannot be proven against populated data yet.
+- The Vercel READY state confirms a successful deployment/build, not successful end-to-end workflows.
+- QTI 3.0 import/export and random question-pool selection are not yet implemented.
+- No full offline exam delivery; server authentication, timing, saving and submission require connectivity.
+- No accredited remote-proctoring integration or guarantee against cheating.
+- Question-level psychometric indices require suitable response data and validation.
+- Formal WCAG 2.2 AA, penetration, privacy and concurrent-candidate load testing remain outstanding.
 
-| Role | Primary access |
-|---|---|
-| Owner | Full institution control, membership management, question/exam administration, results release |
-| Administrator | Institution administration, question/exam management, membership assignment (not owner/admin appointment), results release |
-| Question setter | Subjects, banks, questions, exam setup and question linking |
-| Invigilator | Active sessions and integrity events; no answer-key or result access |
-| Examiner | Question content, submitted responses, manual marking and results |
-| Candidate | Assigned exams, active candidate session and published personal results |
+## Database migrations
 
-## Run and deploy
+Numbered Neon SQL migrations live in `database/neon/`. Read `database/neon/README.md` before applying any migration. Never replay an existing migration against the live database without first checking its effects and current schema. Preserve existing institution, membership, exam and financial/audit records.
 
-This is a static PWA. No build command is required.
+## Development
 
-- Build command: leave blank
-- Output directory: `.`
-- Root directory: repository root
-- Entry point: `index.html`
+```bash
+npm install
+npm run build
+```
 
-The application uses the pinned Supabase JS ESM package version in `app.js`.
-
-## Database state and migrations
-
-The connected Supabase project has already been migrated and verified. See `database/MIGRATIONS-APPLIED.md` for the migration history recorded in the live database. **Do not rerun the database migrations against this existing project.** The project database is authoritative for this build. Before provisioning another project, export a current schema and migration set from the source Supabase project using the Supabase CLI or dashboard; this package is not a clean-room database restore archive.
-
-## Production checks still required
-
-- Confirm the owner can sign in through the deployed browser application.
-- Confirm candidate signup and email confirmation behaviour.
-- Confirm allowed redirect URLs and site URL in Supabase Auth.
-- Enable Supabase leaked-password protection.
-- Decide whether public candidate self-signup should remain enabled; unassigned accounts receive no institution role or exam access.
-- Run live browser tests for question creation, exam publishing, assignment, timed attempt, answer autosave, deadline enforcement, submission, manual marking and result release.
-- Test sign-out and password reset on desktop and mobile.
-- Connect `cbt.ethandigitalacademy.org` and verify HTTPS.
-- Perform a separate security review before high-stakes or external examinations.
-
-## Files
-
-- `index.html` — app entry point
-- `app.js` — Supabase-connected frontend logic
-- `styles.css` — responsive application styles
-- `config.js` — public client configuration only
-- `manifest.webmanifest`, `sw.js` — PWA shell
-- `assets/` — academy brand assets
-- `database/` — live database migration record and operational notes
-- `docs/` — deployment and test checklists
+Review `docs/DEPLOYMENT-CHECKLIST.md` before release. Preview must pass functional tests before any production cutover.
