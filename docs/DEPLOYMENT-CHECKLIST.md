@@ -1,55 +1,86 @@
-# ETHAN CBT v0.2.1 — deployment checklist
+# ETHAN CBT — Preview and release checklist
 
-## Before deployment
-- [ ] Confirm `config.js` points to project `juumaqmkcmfpexgpzpfy`.
-- [ ] Confirm only the publishable key is present in browser code.
-- [ ] Confirm no service-role or secret key is present in the repository.
-- [ ] Enable leaked-password protection in Supabase Auth.
-- [ ] Configure Supabase Site URL and allowed redirect URLs for the final domain and any required preview URLs.
-- [ ] Decide candidate signup policy. If self-signup is enabled, unassigned users must remain without institution membership until approved.
-- [ ] Verify owner account can authenticate.
+## Current environment
 
-## Vercel
-- [ ] Create a new GitHub repository named `ethan-cbt` (or another approved repository name).
-- [ ] Upload the extracted contents of this package to the repository root; do not upload the ZIP file itself.
-- [ ] Import the repository into Vercel.
-- [ ] Framework preset: Other / Static.
-- [ ] Build command: blank.
-- [ ] Output directory: `.`.
-- [ ] Add `cbt.ethandigitalacademy.org` as the custom domain.
-- [ ] Configure DNS records exactly as Vercel specifies.
-- [ ] Wait for HTTPS to become active.
+- Preview branch: `feature/neon-backend`
+- Preview alias: https://ethan-cbt-git-feature-neon-backend-pastor-abayomi-bible-stories.vercel.app
+- Production domain: https://cbt.ethandigitalacademy.org
+- Backend: Neon Auth + Neon PostgreSQL 17 + Neon Data API
+- Production must remain unchanged until explicit approval.
 
-## Administrator tests
-- [ ] Owner can sign in and see the live dashboard.
-- [ ] Sign out appears in top bar and sidebar and returns to login.
-- [ ] Password reset email arrives and password update completes.
-- [ ] Owner can create a subject and question bank.
-- [ ] Owner can create single-choice, multi-select, true/false, short-answer, fill-blank and essay questions.
-- [ ] Verify answer keys are not directly readable by candidate accounts.
-- [ ] Create an exam with published questions; test draft-to-published transition.
-- [ ] Add candidate account, assign candidate role and assign a published examination.
-- [ ] Test examiner manual marking and owner/admin result release.
+## Build and deployment
 
-## Candidate tests
-- [ ] Candidate can register/sign in and sees no institution data before assignment.
-- [ ] Candidate sees only assigned examinations.
-- [ ] Begin exam creates a server-side session and deadline.
-- [ ] Candidate receives randomized session question/option order when enabled.
-- [ ] Choice answers save after selection; written answers save after a short debounce.
-- [ ] Rapid question navigation does not lose another question’s pending save.
-- [ ] Manual submission waits for all answered questions to save or clearly blocks with a connection warning.
-- [ ] Refresh/reconnect restores the active session and saved answers.
-- [ ] Server rejects answers after deadline and submits the session.
-- [ ] Candidate cannot directly read answer keys or other candidates' answers.
-- [ ] Candidate cannot see score before results are released.
-- [ ] Candidate can see only their own published results.
+- [ ] Install dependencies and run `npm run build`.
+- [ ] Confirm Vercel preview deployment is READY and the commit matches the branch head.
+- [ ] Review deployment build logs for warnings and errors.
+- [ ] Verify app entry, styles, JS modules, manifest, icons and service worker load.
+- [ ] Verify custom domain and HTTPS only during an approved production cutover.
 
-## Security and integrity
-- [ ] Confirm RLS remains enabled on all public tables.
-- [ ] Re-run Supabase Security Advisor after settings changes.
-- [ ] Review all authenticated `SECURITY DEFINER` warnings and re-check each function's caller/role/session guards.
-- [ ] Test owner/admin/question_setter/invigilator/examiner/candidate permissions separately.
-- [ ] Test browser tab-change and network events; do not treat an event as proof of misconduct.
-- [ ] Load test concurrent candidates and autosave traffic before large examinations.
-- [ ] Perform a separate security review before high-stakes or external examinations.
+## Identity and roles
+
+- [ ] Owner sign-in and sign-out.
+- [ ] Registration, email verification and password recovery.
+- [ ] Owner bootstrap restricted to the pre-authorised account.
+- [ ] Assign existing accounts to candidate, question setter, examiner and invigilator roles.
+- [ ] Verify administrator cannot grant owner/admin privileges.
+- [ ] Verify suspended members cannot access institution workspaces.
+- [ ] Verify users with no membership cannot access institution records.
+- [ ] Verify each role's allowed and denied pages/actions independently.
+
+## Authoring and examinations
+
+- [ ] Create, list and validate a subject.
+- [ ] Create a question bank.
+- [ ] Create each supported question type and verify answer-key protection.
+- [ ] Import valid and invalid CSV rows; verify row-level error reporting.
+- [ ] Create an exam with questions and verify the saved pass mark and immediate-result setting.
+- [ ] Verify invalid or empty exam question selections are rejected.
+- [ ] Publish and assign an examination.
+- [ ] Verify scheduled open/close windows and maximum attempts.
+- [ ] Verify shuffle questions, shuffle options and allow-backtrack settings.
+
+## Candidate exam delivery
+
+- [ ] Candidate sees only assigned exams.
+- [ ] Start and resume exam; server deadline is authoritative.
+- [ ] Verify candidate receives no answer keys or other candidates' data.
+- [ ] Test all objective and written response types.
+- [ ] Test autosave, rapid navigation, refresh, disconnect and reconnect.
+- [ ] Verify review counts and flagged-question navigation.
+- [ ] Verify submission flushes latest answers and duplicate submissions are safe.
+- [ ] Verify automatic submission at deadline.
+- [ ] Verify candidate cannot see unpublished results.
+
+## Marking, reporting and supervision
+
+- [ ] Examiner can access only permitted institution submissions.
+- [ ] Manual marks cannot exceed question maximum.
+- [ ] Verify pending manual marking, final score calculation and result release.
+- [ ] Candidate sees only their own released results.
+- [ ] Verify analytics loads against actual Neon columns and uses exam pass marks.
+- [ ] Verify analytics filters, print and CSV export.
+- [ ] Verify live invigilation sessions and event history are institution-scoped.
+- [ ] Treat browser events as review indicators, not proof of misconduct.
+
+## Database and security
+
+- [ ] Confirm RLS remains enabled on all 17 public application tables.
+- [ ] Review all grants and RLS policies after schema changes.
+- [ ] Review each SECURITY DEFINER function's caller, role, institution and session checks.
+- [ ] Verify no candidate can read question answer keys, other candidates' answers or unreleased results.
+- [ ] Verify no client-side database password, secret key or privileged token is shipped.
+- [ ] Test cross-institution access denial.
+- [ ] Perform penetration testing, privacy review and concurrent-candidate load testing.
+
+## International readiness
+
+- [ ] Map assessment lifecycle controls to ITC/ATP technology-based assessment guidelines and ISO/IEC 23988.
+- [ ] Implement and test QTI 3.0 item/test interoperability.
+- [ ] Conduct WCAG 2.2 AA keyboard, screen-reader, contrast, focus and target-size review.
+- [ ] Provide documented accommodations and extra-time handling.
+- [ ] Validate assessment fairness, scoring rules and item quality.
+- [ ] Establish incident review, appeals and audit procedures.
+
+## Release gate
+
+Do not merge the open pull requests or change production hosting/domain until all critical workflows pass with real test accounts, populated test data and recorded evidence. A successful build alone is not a release approval.

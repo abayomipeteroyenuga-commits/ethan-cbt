@@ -8,17 +8,49 @@
   <title>ETHAN CBT | Prepare. Assess. Excel.</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/ethan-cbt-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/ethan-cbt-mark.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div id="app"><div class="boot"><img src="/assets/ethan-digital-academy-logo.png" alt=""><b>ETHAN CBT</b><span>Preparing your examination workspace…</span></div></div>
+  <div id="app"><div class="boot"><img src="/assets/ethan-cbt-logo.svg" alt="ETHAN CBT"><b>ETHAN CBT</b><span>Preparing your examination workspace…</span></div></div>
   <div id="toast-root" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="/app.js"></script>
+  <button id="pwa-install-button" class="pwa-install-button" type="button" hidden aria-label="Install ETHAN CBT">⬇ Install ETHAN CBT</button>
+  <div id="pwa-install-help" class="pwa-install-help" role="status" aria-live="polite" hidden></div>
   <script>
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-    }
+    window.__ethanCbtModuleLoaded = false;
+    window.__ethanCbtStartupError = '';
+    window.addEventListener('error', function (event) { if (event && event.message) window.__ethanCbtStartupError = event.message; });
+    window.setTimeout(function () {
+      var root = document.getElementById('app'), splash = root && root.querySelector('.boot');
+      if (splash) root.innerHTML = '<main style="max-width:600px;margin:10vh auto;padding:32px;text-align:center;font-family:Arial,sans-serif;color:#102b55;background:#fff;border-radius:16px"><img src="/assets/ethan-cbt-logo.svg" alt="ETHAN CBT" style="width:260px;max-width:85%;object-fit:contain"><h2>ETHAN CBT is taking longer than expected</h2><p>The application could not complete startup. Your account and examination data have not been changed.</p><p style="color:#64748b;font-size:13px">Please reload once. If the problem continues, share this screen with Ethan Digital Academy support.</p><button onclick="location.reload()" style="padding:13px 24px;background:#102b55;color:#fff;border:0;border-radius:8px;cursor:pointer">Reload ETHAN CBT</button></main>';
+    }, 5000);
   </script>
+  <script type="module" src="/app.js" onload="window.__ethanCbtModuleLoaded=true"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  </script>
+<script>
+  (function(){
+    var deferredPrompt=null, button=document.getElementById('pwa-install-button'), help=document.getElementById('pwa-install-help');
+    function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
+    function hide(){button.hidden=true;}
+    if(standalone())hide();
+    window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();deferredPrompt=event;if(!standalone())button.hidden=false;});
+    button.addEventListener('click',async function(){
+      if(deferredPrompt){
+        deferredPrompt.prompt();var choice=await deferredPrompt.userChoice;deferredPrompt=null;
+        if(choice&&choice.outcome==='accepted'){hide();help.hidden=false;help.textContent='ETHAN CBT installation started.';}
+        return;
+      }
+      help.hidden=false;
+      help.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'To install: tap Share, then Add to Home Screen.':'To install: use your browser menu and choose Install app or Add to Home screen.';
+    });
+    window.addEventListener('appinstalled',function(){hide();help.hidden=false;help.textContent='ETHAN CBT is installed on this device.';});
+    window.addEventListener('DOMContentLoaded',function(){if(!standalone()&&/iphone|ipad|ipod/i.test(navigator.userAgent)){button.hidden=false;}});
+  })();
+</script>
   <script async src="https://track.ethandigitalacademy.org/ethan-analytics.js" data-ethan-app="ethan-cbt" data-ethan-public-id="7cea41d0-67b1-455f-ab08-5e95687a7873"></script>
-</body>
-</html>
+</body></html>

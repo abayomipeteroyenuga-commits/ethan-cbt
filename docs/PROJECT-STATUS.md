@@ -1,40 +1,55 @@
-# ETHAN CBT — Project status (3 November 2026)
+# ETHAN CBT — Project status
 
-## Live infrastructure
-- Supabase project: `ethan-cbt`
-- Project ref: `juumaqmkcmfpexgpzpfy`
-- Region: `eu-west-1` (Ireland)
-- Status: `ACTIVE_HEALTHY`
-- Database: PostgreSQL 17
-- Project URL: `https://juumaqmkcmfpexgpzpfy.supabase.co`
-- Institution: Ethan Digital Academy (`ethan-digital-academy`)
-- Verified owner account: `fedora4jesus@gmail.com` (role `owner`, membership `active`)
+**Status date:** 29 November 2026  
+**Production:** unchanged  
+**Active development:** `feature/neon-backend`
 
-## Database foundation
-- 17 public tables created; all 17 have RLS enabled.
-- No anonymous table grants.
-- Application RPCs are executable by `authenticated`; the audited app RPCs are not executable by `anon`.
-- Timed exam start/resume, candidate-safe question snapshots, answer persistence, server-side objective scoring, manual marking, result release and event logging are implemented in database functions.
-- Fifteen database migrations are recorded in the live project. Do not replay them on this project.
+## Infrastructure
 
-## Current application package
-`ETHAN CBT v0.2.1` is a static PWA frontend connected to the live Supabase project. It includes owner/staff/candidate authentication and role-aware workspaces, subjects, question banks, question authoring, exam creation/publishing, member assignment, candidate exam runner, results/manual marking, invigilation activity and CSV result export.
+- Vercel project: `ethan-cbt`
+- GitHub repository: `abayomipeteroyenuga-commits/ethan-cbt`
+- Preview alias: https://ethan-cbt-git-feature-neon-backend-pastor-abayomi-bible-stories.vercel.app
+- Neon project: `ETHAN CBT`
+- Neon database: `ethan_cbt`, PostgreSQL 17
+- Institution: Ethan Digital Academy
 
-Candidate answers are stored and scored server-side. The question-answer key table is separate from candidate-visible questions. Candidate exam content is supplied through a session RPC; candidate result visibility is restricted until official release. The frontend includes a per-question autosave queue and pre-submit answer flush.
+## Latest preview change
 
-## Outstanding before production
-1. Enable leaked-password protection in Supabase Auth.
-2. Decide and verify candidate self-signup policy; unassigned accounts have no institution access.
-3. Set Supabase Site URL and allowed redirect URLs for the production domain.
-4. Create a dedicated GitHub repository and upload the extracted v0.2.1 package contents.
-5. Import into Vercel as a static site (no build command, output directory `.`).
-6. Connect `cbt.ethandigitalacademy.org` and verify HTTPS.
-7. Test live owner login/sign-out, registration, password reset, question authoring, exam publishing, candidate assignment, timed attempt, autosave/reconnect, submission, manual marking and result release in a real browser.
-8. Run concurrent-candidate load tests and commission a separate security review before high-stakes exams.
+Commit `3f08b29f6a9c09b26b6df6930155da279b61307e` fixes two schema mismatches:
+1. Exam creation writes `pass_mark` and `show_results`, matching the Neon schema.
+2. Performance analytics reads `pass_mark`, matching the Neon schema.
 
-## Known limitations
-- Browser end-to-end testing is not yet completed; local browser execution was blocked in this environment.
-- No full offline CBT mode.
-- No QTI import/export yet.
-- No accredited remote-proctoring integration or guarantee against cheating.
-- Supabase Security Advisor still flags authenticated-executable `SECURITY DEFINER` RPCs for review; these are intentional protected application RPCs with explicit caller/role/session checks. Leaked-password protection is currently disabled.
+Vercel deployment `dpl_FM3KNfseQdaEm9fEkakFPnKJquVe` reached **READY** on the preview branch.
+
+## Live database audit
+
+- 17 application tables found.
+- RLS enabled on all 17 application tables.
+- 13 core application RPCs found.
+- Core RPCs are security-definer functions with fixed search paths.
+- One institution and one active membership record exist.
+- No subject, question bank, question, exam, assignment, session, answer or result records exist yet.
+
+RLS being enabled is a positive baseline, not proof that every authorization path is correct. Function-by-function and role-by-role testing remains required.
+
+## Feature inventory
+
+Present in source: identity and membership, role-aware workspace, overview, subjects, question bank, CSV import, exam authoring/publishing, candidate assignment, candidate exam runner, answer autosave/reconnect, review-before-submit, objective scoring, manual marking, result release, analytics, live invigilation, settings and PWA install support.
+
+## Known gaps
+
+- Authenticated browser testing across all six roles is not complete.
+- Real exam lifecycle tests cannot yet be completed against populated records.
+- QTI 3.0 import/export is not implemented.
+- Random question-pool selection by topic/difficulty is not implemented.
+- No full offline exam mode or accredited remote-proctoring integration.
+- Formal WCAG 2.2 AA, penetration, privacy and load testing are outstanding.
+- Exam creation and question linking are separate writes; transactional creation should be considered to prevent a draft exam being left behind if question linking fails.
+
+## Pull requests and production
+
+PR #1 (analytics) and PR #2 (Neon backend migration) remain open. PR #2 depends on PR #1. Neither is merged. Production domain and deployment have not been changed.
+
+## Release condition
+
+Preview must pass positive and negative role tests, a complete exam lifecycle, answer recovery, marking, release, analytics, security and load checks before production cutover.

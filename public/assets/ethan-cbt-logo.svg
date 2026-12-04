@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" role="img" aria-labelledby="title desc">
+<title id="title">ETHAN CBT</title><desc id="desc">Ethan computer-based testing logo</desc>
+<defs><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1478e8"/><stop offset="1" stop-color="#102b66"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd34d"/><stop offset="1" stop-color="#e99a00"/></linearGradient></defs>
+<g transform="translate(18 18)">
+<rect x="0" y="0" width="210" height="210" rx="42" fill="#102b55"/>
+<path d="M43 55h125v24H70v27h86v23H70v29h101v24H43z" fill="#fff"/>
+<path d="M138 37l14-10 14 10v12h-28z" fill="url(#gold)"/><path d="M154 49v19" stroke="#f5b51b" stroke-width="5" stroke-linecap="round"/>
+<path d="M26 172c34 31 120 30 169-10" fill="none" stroke="#2c8df0" stroke-width="8" stroke-linecap="round"/>
+<circle cx="184" cy="155" r="7" fill="#f5b51b"/>
+</g>
+<g transform="translate(258 30)">
+<text x="0" y="95" font-family="Arial,Helvetica,sans-serif" font-size="91" font-weight="900" letter-spacing="-4" fill="#102b55">ETHAN</text>
+<rect x="0" y="112" width="450" height="83" rx="17" fill="url(#blue)"/>
+<text x="24" y="174" font-family="Arial,Helvetica,sans-serif" font-size="61" font-weight="900" letter-spacing="2" fill="#fff">CBT</text>
+<g transform="translate(184 129)" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="39" height="48" rx="6"/><path d="M8 14l6 6 12-14M8 34l6 6 12-14"/></g>
+<text x="0" y="225" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="800" letter-spacing="5" fill="#243b62">COMPUTER-BASED TESTING</text>
+<path d="M0 237h270" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+</g></svg>

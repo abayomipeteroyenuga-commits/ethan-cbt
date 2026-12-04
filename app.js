@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.0';
+import { createClient, SupabaseAuthAdapter } from '@neondatabase/neon-js';
 import { CONFIG } from './config.js';
 import { renderAnalyticsPage } from './analytics.js';
 
@@ -37,9 +37,14 @@ function errorMessage(error) {
 }
 
 async function boot() {
-  state.sb = createClient(CONFIG.supabaseUrl, CONFIG.supabasePublishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  state.sb = createClient({
+    auth: { adapter: SupabaseAuthAdapter(), url: CONFIG.neonAuthUrl },
+    dataApi: { url: CONFIG.neonDataApiUrl }
   });
+  const recoveryParams = new URLSearchParams(location.search);
+  const recoveryToken = recoveryParams.get('token');
+  const recoveryError = recoveryParams.get('error');
+  if (recoveryToken || recoveryError) { renderPasswordUpdate(recoveryError ? 'This reset link is invalid or expired. Request a new one.' : '', recoveryToken); return; }
   state.sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       state.user=null; state.session=null; state.membership=null; state.role=null; state.institutionId=null;
@@ -48,12 +53,28 @@ async function boot() {
       state.user=session.user;state.session=session;renderPasswordUpdate();
     }
   });
-  const {data,error} = await state.sb.auth.getSession();
-  if (error) { renderAuth('login',errorMessage(error)); return; }
-  if (data.session) {
+  // Never keep the entire application on the splash screen while Neon Auth is slow or unreachable.
+  const initialMode = new URLSearchParams(location.search).get('register')==='1'?'register':'login';
+  const sessionCheck = state.sb.auth.getSession();
+  const timeout = new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 7000));
+  const result = await Promise.race([sessionCheck, timeout]);
+  if (result?.timeout) {
+    renderAuth(initialMode, 'Your sign-in session is taking longer than expected. You can sign in below; please check your connection if sign-in also fails.');
+    // If the original request eventually returns a valid session, continue into the workspace.
+    sessionCheck.then(async ({data,error}) => {
+      if (!error && data?.session && !state.session && !state.user) {
+        state.session=data.session; state.user=data.session.user;
+        await enterWorkspace();
+      }
+    }).catch(error => console.warn('Delayed session check failed:', error));
+    return;
+  }
+  const {data,error} = result || {};
+  if (error) { renderAuth(initialMode,errorMessage(error)); return; }
+  if (data?.session) {
     state.session=data.session; state.user=data.session.user;
     await enterWorkspace();
-  } else renderAuth(new URLSearchParams(location.search).get('register')==='1'?'register':'login');
+  } else renderAuth(initialMode);
 }
 
 function renderAuth(mode='login', message='') {
@@ -62,14 +83,14 @@ function renderAuth(mode='login', message='') {
   app.innerHTML = `
     <div class="login-wrap">
       <section class="login-hero">
-        <div class="brand-lockup"><img src="/assets/ethan-digital-academy-logo.png" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
+        <div class="brand-lockup"><img src="/assets/ethan-cbt-logo.svg" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
         <div class="login-copy"><div class="login-kicker">EXAMINATION MANAGEMENT & DIGITAL ASSESSMENT</div><h1>Assess learning.<br><span>Measure progress.</span></h1><p>A professional computer-based testing platform for creating examinations, managing candidates and delivering dependable assessment experiences.</p></div>
         <div class="login-feature-grid"><div class="login-feature"><b>01 · CREATE</b><span>Build reusable question banks and structured examinations.</span></div><div class="login-feature"><b>02 · ASSESS</b><span>Run secure, timed computer-based tests.</span></div><div class="login-feature"><b>03 · IMPROVE</b><span>Mark, analyse and report learner performance.</span></div></div>
         <div class="login-foot">© ${new Date().getFullYear()} Ethan Digital Academy · LEARN. BUILD. GROW. LEAD.</div>
       </section>
       <section class="login-panel">
-        <h2>${reset?'Reset your password':register?'Create a candidate account':'Welcome back'}</h2>
-        <p>${reset?'Enter your account email and we will send a password reset link.':register?'Create your ETHAN CBT account. Your institution must assign your role before you can access examinations.':'Sign in to your Ethan Digital Academy examination workspace.'}</p>
+        <h2>${reset?'Reset your password':register?'Create an account':'Welcome back'}</h2>
+        <p>${reset?'Enter your account email and we will send a password reset link.':register?'Create your ETHAN CBT account. Your institution access will be assigned securely after registration.':'Sign in to your Ethan Digital Academy examination workspace.'}</p>
         ${message?`<div class="form-error" style="margin-bottom:15px">${esc(message)}</div>`:''}
         <form id="auth-form" class="form-stack">
           ${register?`<div class="field"><label for="auth-name">Full name</label><input id="auth-name" name="full_name" autocomplete="name" required placeholder="Your full name"></div>`:''}
@@ -80,7 +101,7 @@ function renderAuth(mode='login', message='') {
         </form>
         <div class="login-divider">ETHAN DIGITAL ACADEMY</div>
         <div class="notice">Candidate accounts must be assigned to an examination group by an authorised Ethan CBT administrator before exams become available.</div>
-        <p style="margin:20px 0 0;text-align:center;font-size:10px;color:#8895a6">${register?'Already registered?':reset?'Remember your password?':'New candidate?'} <button class="text-button" id="auth-switch" type="button">${register||reset?'Return to sign in':'Create a candidate account'}</button></p>
+        <p style="margin:20px 0 0;text-align:center;font-size:10px;color:#8895a6">${register?'Already registered?':reset?'Remember your password?' :'New user?'} <button class="text-button" id="auth-switch" type="button">${register||reset?'Return to sign in':'Create an account'}</button></p>
       </section>
     </div>`;
   $('#auth-form').addEventListener('submit',handleAuthSubmit);
@@ -91,17 +112,22 @@ function renderAuth(mode='login', message='') {
 async function handleAuthSubmit(event) {
   event.preventDefault(); const form = new FormData(event.currentTarget); const button=$('#auth-submit');
   const email=String(form.get('email')||'').trim().toLowerCase(); const password=String(form.get('password')||'');
-  const mode = $('h2',app)?.textContent?.includes('Reset')?'reset':$('h2',app)?.textContent?.includes('Create a candidate')?'register':'login';
+  const mode = $('h2',app)?.textContent?.includes('Reset')?'reset':$('h2',app)?.textContent?.includes('Create an account')?'register':'login';
   button.disabled=true; button.textContent='Please wait…';
   try {
     if (mode==='register') {
-      const {data,error}=await state.sb.auth.signUp({email,password,options:{data:{full_name:String(form.get('full_name')||'').trim()}}});
+      const {data,error}=await state.sb.auth.signUp({email,password,options:{data:{name:String(form.get('full_name')||'').trim(),full_name:String(form.get('full_name')||'').trim()}}});
       if(error)throw error;
       if(data.session){state.session=data.session;state.user=data.user;await enterWorkspace();}
       else renderAuth('login','Account created. Check your email to confirm your address, then sign in. Your institution administrator must assign your role.');
     } else if(mode==='reset') {
-      const {error}=await state.sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin}); if(error)throw error;
-      renderAuth('login','Password reset instructions have been sent if this email is registered.');
+      const response = await fetch(`${CONFIG.neonAuthUrl.replace(/\/+$/,'')}/request-password-reset`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+        body:JSON.stringify({email,redirectTo:`${location.hostname.endsWith('.vercel.app')?'https://ethan-cbt-git-feature-neon-backend-pastor-abayomi-bible-stories.vercel.app':location.origin}/`})
+      });
+      const result = await response.json().catch(()=>({}));
+      if(!response.ok || result.error) throw new Error(result.message || result.error?.message || 'We could not send the reset email. Please try again.');
+      renderAuth('login','If an account exists for that email, password reset instructions have been sent. Check your inbox and spam folder.');
     } else {
       const {data,error}=await state.sb.auth.signInWithPassword({email,password}); if(error)throw error;
       state.session=data.session;state.user=data.user;await enterWorkspace();
@@ -123,23 +149,39 @@ async function enterWorkspace() {
 }
 
 function renderNoMembership(message='Your account is registered, but it has not yet been added to an institution.') {
-  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Institution access pending</h2><p>${esc(message)}</p><p>Signed in as <b>${esc(state.user?.email)}</b></p><button class="primary-btn" id="pending-signout">Sign out</button></div>`;
+  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-cbt-logo.svg" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Institution access pending</h2><p>${esc(message)}</p><p>Signed in as <b>${esc(state.user?.email)}</b></p><button class="primary-btn" id="pending-signout">Sign out</button></div>`;
   $('#pending-signout').addEventListener('click',signOut);
 }
 
 function renderPasswordUpdate(message='') {
-  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-digital-academy-logo.png" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for ${esc(state.user?.email||'your account')}.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto"><div class="field"><label>New password</label><input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button></form></div>`;
+  const token = new URLSearchParams(location.search).get('token');
+  app.innerHTML=`<div class="access-denied"><img src="/assets/ethan-cbt-logo.svg" style="width:190px;max-height:80px;object-fit:contain" alt="Ethan Digital Academy"><h2>Set a new password</h2><p>Choose a new password for your ETHAN CBT account.</p>${message?`<div class="form-error">${esc(message)}</div>`:''}${!token?'<p>This reset link is missing or invalid. Request a new password reset link.</p>':''}<form id="password-update" class="form-stack" style="max-width:390px;margin:20px auto">${token?`<div class="field"><label>New password</label><input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input name="confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Re-enter password"></div><button class="primary-btn" type="submit">Update password</button>`:''}</form><button class="text-button" id="back-to-login" type="button">Return to sign in</button></div>`;
+  $('#back-to-login').addEventListener('click',()=>{history.replaceState({},document.title,location.pathname);renderAuth('login');});
+  if(!token)return;
   $('#password-update').addEventListener('submit',async event=>{
-    event.preventDefault();const d=new FormData(event.currentTarget);const password=String(d.get('password')||'');
+    event.preventDefault();const form=event.currentTarget;const d=new FormData(form);const password=String(d.get('password')||'');
+    if(password.length<8){renderPasswordUpdate('Use a password with at least 8 characters.');return;}
     if(password!==String(d.get('confirm')||'')){renderPasswordUpdate('The passwords do not match.');return;}
-    const {error}=await state.sb.auth.updateUser({password});if(error){renderPasswordUpdate(errorMessage(error));return;}
-    toast('Password updated.','success');await enterWorkspace();
+    const button=$('button[type="submit"]',form);button.disabled=true;button.textContent='Updating password…';
+    try {
+      const response=await fetch(`${CONFIG.neonAuthUrl.replace(/\/+$/,'')}/reset-password`,{
+        method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+        body:JSON.stringify({newPassword:password,token})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok || result.error)throw new Error(result.message||result.error?.message||'This reset link is invalid or has expired. Request a new one.');
+      history.replaceState({},document.title,location.pathname);
+      renderAuth('login','Your password has been changed successfully. You can now sign in with your new password.');
+    } catch(error) {
+      button.disabled=false;button.textContent='Update password';
+      renderPasswordUpdate(error.message||'We could not update your password. Request a new reset link and try again.');
+    }
   });
 }
 
 async function signOut() {
   clearInterval(state.runnerTimer);state.runner=null;
-  const {error}=await state.sb.auth.signOut({scope:'local'});
+  const {error}=await state.sb.auth.signOut();
   if(error) { toast(errorMessage(error),'error'); return; }
   state.user=null;state.session=null;state.membership=null;state.role=null;state.institutionId=null;
   renderAuth('login');toast('You have signed out securely.','success');
@@ -161,7 +203,7 @@ async function renderWorkspace() {
   const nav=state.role==='candidate'?candidateNav():staffNav();
   app.innerHTML=`<div class="app-layout">
     <aside class="sidebar" id="sidebar">
-      <div class="side-brand"><img src="/assets/ethan-digital-academy-logo.png" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
+      <div class="side-brand"><img src="/assets/ethan-cbt-logo.svg" alt="Ethan Digital Academy"><div><b>ETHAN CBT</b><small>PREPARE · ASSESS · EXCEL</small></div></div>
       <div class="side-caption">${state.role==='candidate'?'CANDIDATE PORTAL':'EXAMINATION WORKSPACE'}</div>
       <nav class="nav-list">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-page="${id}"><span class="nav-icon">${icon}</span><span>${label}</span></button>`).join('')}</nav>
       <div class="nav-spacer"></div>
@@ -452,10 +494,10 @@ function openCreateExam() {
     const opens=String(d.get('opens_at')||'');const closes=String(d.get('closes_at')||'');
     const exam={institution_id:state.institutionId,subject_id:String(d.get('subject_id')||'')||null,title,
       exam_code:String(d.get('exam_code')||'').trim()||null,instructions:String(d.get('instructions')||'').trim()||null,
-      duration_minutes:Number(d.get('duration_minutes')),pass_mark_percent:Number(d.get('pass_mark_percent')||50),
+      duration_minutes:Number(d.get('duration_minutes')),pass_mark:Number(d.get('pass_mark_percent')||50),
       max_attempts:Number(d.get('max_attempts')||1),opens_at:opens?new Date(opens).toISOString():null,closes_at:closes?new Date(closes).toISOString():null,
       shuffle_questions:d.get('shuffle_questions')==='on',shuffle_options:d.get('shuffle_options')==='on',allow_backtrack:d.get('allow_backtrack')==='on',
-      publish_results:d.get('publish_results')==='on',status:'draft',created_by:state.user.id};
+      show_results:d.get('publish_results')==='on',status:'draft',created_by:state.user.id};
     const {data:created,error}=await state.sb.from('exams').insert(exam).select('id').single();if(error)throw error;
     if(questionIds.length){const links=questionIds.map((id,index)=>({exam_id:created.id,question_id:id,question_order:index+1,points:Number(d.get(`points_${id}`)||1)}));const {error:linkError}=await state.sb.from('exam_questions').insert(links);if(linkError)throw linkError;}
     closeModal();toast('Examination saved as draft. Review and publish when ready.','success');await loadPage();
@@ -477,7 +519,7 @@ async function openAssignModal(examId) {
   if(!candidates.length){toast('No active candidate accounts are assigned yet. Add a registered candidate account in Candidates & staff first.','error');return;}
   modal('Assign candidates to examination',`<form id="assign-form"><div class="notice-strip">Select the candidates who should receive this examination.</div><div class="question-editor-list" style="margin-top:12px">${candidates.map(c=>`<label class="question-pick"><input type="checkbox" name="candidate_ids" value="${c.user_id}"><span><b>${esc(c.full_name||c.email||c.user_id)}</b><small>${esc(c.email||'')}</small></span></label>`).join('')}</div></form>`,async()=>{
     const ids=new FormData($('#assign-form')).getAll('candidate_ids');if(!ids.length)throw new Error('Select at least one candidate.');
-    const rows=ids.map(candidate_user_id=>({exam_id:examId,candidate_user_id,assigned_by:state.user.id}));
+    const rows=ids.map(candidate_user_id=>({institution_id:state.institutionId,exam_id:examId,candidate_user_id,assigned_by:state.user.id}));
     const {error}=await state.sb.from('candidate_assignments').upsert(rows,{onConflict:'exam_id,candidate_user_id',ignoreDuplicates:true});if(error)throw error;
     closeModal();toast(`${ids.length} candidate(s) assigned.`, 'success');await loadPage();
   });
@@ -493,7 +535,7 @@ async function pageMembers() {
 }
 function memberRows(list){return list.map(m=>`<tr><td><strong>${esc(m.full_name||m.email||m.user_id)}</strong><div class="small muted">${esc(m.email||'')}</div></td><td>${esc(roleLabel(m.role))}</td><td><span class="status ${esc(m.status)}">${esc(m.status)}</span></td><td>${dateShort(m.joined_at)}</td></tr>`).join('')||`<tr><td colspan="4">${tableEmpty('No members assigned','Assign your first administrator, candidate, examiner or invigilator.')}</td></tr>`;}
 function openMemberModal() {
-  modal('Assign a registered account',`<form id="member-form" class="form-grid"><div class="field full"><label>Account email</label><input type="email" name="email" required placeholder="person@example.com"><small>The account must already exist in this ETHAN CBT Supabase project.</small></div><div class="field"><label>Full name (optional)</label><input name="full_name" placeholder="Person's full name"></div><div class="field"><label>Role</label><select name="role"><option value="candidate">Candidate</option><option value="question_setter">Question setter</option><option value="examiner">Examiner</option><option value="invigilator">Invigilator</option>${state.role==='owner'?'<option value="admin">Administrator</option>':''}</select></div><div class="field full"><label>Membership status</label><select name="status"><option value="active">Active</option><option value="suspended">Suspended</option></select></div></form>`,async()=>{
+  modal('Assign a registered account',`<form id="member-form" class="form-grid"><div class="field full"><label>Account email</label><input type="email" name="email" required placeholder="person@example.com"><small>The account must already exist in ETHAN CBT.</small></div><div class="field"><label>Full name (optional)</label><input name="full_name" placeholder="Person's full name"></div><div class="field"><label>Role</label><select name="role"><option value="candidate">Candidate</option><option value="question_setter">Question setter</option><option value="examiner">Examiner</option><option value="invigilator">Invigilator</option>${state.role==='owner'?'<option value="admin">Administrator</option>':''}</select></div><div class="field full"><label>Membership status</label><select name="status"><option value="active">Active</option><option value="suspended">Suspended</option></select></div></form>`,async()=>{
     const f=$('#member-form');if(!f.reportValidity())return false;const d=new FormData(f);
     const {data,error}=await state.sb.rpc('manage_institution_member',{p_institution_id:state.institutionId,p_email:String(d.get('email')).trim(),p_role:String(d.get('role')),p_full_name:String(d.get('full_name')||'').trim()||null,p_status:String(d.get('status'))});if(error)throw error;
     closeModal();state.members=[];toast(`${data?.email||'Account'} assigned as ${data?.role||'member'}.`,'success');await loadPage();
@@ -501,7 +543,7 @@ function openMemberModal() {
 }
 
 async function pageResults() {
-  const {data,error}=await state.sb.from('exam_results').select('*').order('created_at',{ascending:false}).limit(200);if(error)throw error;
+  const {data,error}=await state.sb.from('exam_results').select('*').eq('institution_id',state.institutionId).order('created_at',{ascending:false}).limit(200);if(error)throw error;
   const rows=data||[];const examIds=[...new Set(rows.map(r=>r.exam_id))];const userIds=[...new Set(rows.map(r=>r.candidate_user_id))];
   const [exams,profiles]=await Promise.all([
     examIds.length?state.sb.from('exams').select('id,title').in('id',examIds):Promise.resolve({data:[],error:null}),
@@ -509,7 +551,7 @@ async function pageResults() {
   ]);if(exams.error)throw exams.error;if(profiles.error)throw profiles.error;
   const em=new Map((exams.data||[]).map(e=>[e.id,e.title]));const pm=new Map((profiles.data||[]).map(p=>[p.user_id,p.full_name||p.email||p.user_id]));
   const html=rows.map(r=>`<tr><td><strong>${esc(pm.get(r.candidate_user_id)||'Candidate')}</strong></td><td>${esc(em.get(r.exam_id)||'Examination')}</td><td>${Number(r.total_score).toFixed(2)} / ${Number(r.max_score).toFixed(2)}</td><td>${Number(r.percentage||0).toFixed(1)}%</td><td><span class="status ${esc(r.decision)}">${esc(r.decision)}</span></td><td><span class="status ${r.is_published?'active':'pending'}">${r.is_published?'published':'withheld'}</span></td><td>${dateShort(r.graded_at||r.created_at)}</td></tr>`).join('');
-  const {data:pending,error:pendingError}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,submitted_at,status').eq('status','grading').order('submitted_at',{ascending:true});if(pendingError)throw pendingError;
+  const {data:pending,error:pendingError}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,submitted_at,status').eq('institution_id',state.institutionId).eq('status','grading').order('submitted_at',{ascending:true});if(pendingError)throw pendingError;
   $('#page-content').innerHTML=`${pageHead('ASSESSMENT OUTCOMES','Results & marking','Review scores, complete written-response marking and release results when approved.')}
   <section class="panel" style="margin-bottom:15px"><div class="panel-head"><div><h3>Pending manual marking</h3><p>${(pending||[]).length} submitted session(s) require examiner attention</p></div></div><div class="panel-body"><div class="cards-list">${(pending||[]).map(s=>`<div class="list-card"><div><h4>Session ${esc(s.id.slice(0,8))}</h4><p>${dateTime(s.submitted_at)} · Manual marking in progress</p></div><button class="btn btn-primary" data-mark="${s.id}">Open marking</button></div>`).join('')||'<div class="empty">No answers are awaiting manual marking.</div>'}</div></div></section>
   <section class="panel"><div class="panel-head"><div><h3>Examination results</h3><p>${rows.filter(r=>r.is_published).length} published · ${rows.filter(r=>!r.is_published).length} withheld or awaiting release</p></div><button class="btn" id="export-results">Export CSV</button></div><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Examination</th><th>Score</th><th>Percentage</th><th>Decision</th><th>Release</th><th>Graded</th></tr></thead><tbody>${html||`<tr><td colspan="7">${tableEmpty('No examination results yet','Results appear here after submission, grading and publication.')}</td></tr>`}</tbody></table></div></section>`;
@@ -539,12 +581,12 @@ async function pageAnalytics() {
 }
 
 async function pageInvigilation() {
-  const {data:sessions,error}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,started_at,deadline_at,status,attempt_number').eq('status','in_progress').order('started_at',{ascending:true});if(error)throw error;
+  const {data:sessions,error}=await state.sb.from('exam_sessions').select('id,exam_id,candidate_user_id,started_at,deadline_at,status,attempt_number').eq('institution_id',state.institutionId).eq('status','in_progress').order('started_at',{ascending:true});if(error)throw error;
   const examIds=[...new Set((sessions||[]).map(s=>s.exam_id))];const userIds=[...new Set((sessions||[]).map(s=>s.candidate_user_id))];
   const [exams,profiles,events]=await Promise.all([
     examIds.length?state.sb.from('exams').select('id,title').in('id',examIds):Promise.resolve({data:[],error:null}),
     userIds.length?state.sb.from('profiles').select('user_id,full_name,email').in('user_id',userIds):Promise.resolve({data:[],error:null}),
-    state.sb.from('exam_events').select('session_id,event_type,occurred_at').order('occurred_at',{ascending:false}).limit(40)
+    state.sb.from('exam_events').select('session_id,event_type,occurred_at').eq('institution_id',state.institutionId).order('occurred_at',{ascending:false}).limit(40)
   ]);if(exams.error)throw exams.error;if(profiles.error)throw profiles.error;if(events.error)throw events.error;
   const em=new Map((exams.data||[]).map(x=>[x.id,x.title]));const pm=new Map((profiles.data||[]).map(x=>[x.user_id,x.full_name||x.email||x.user_id]));
   $('#page-content').innerHTML=`${pageHead('EXAMINATION SUPERVISION','Live invigilation','View active examination sessions and recorded integrity events.')}
@@ -574,18 +616,33 @@ function renderExamRunner() {
   clearInterval(state.runnerTimer);const r=state.runner;if(!r)return;
   const q=r.questions[r.questionIndex];const remaining=Number(r.secondsLeft ?? r.session.remaining_seconds ?? 0);r.secondsLeft=remaining;
   app.innerHTML=`<div class="exam-screen"><div id="toast-root" class="toast-root"></div>
-    <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-digital-academy-logo.png" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
+    <div class="exam-top"><div class="exam-brand"><img src="/assets/ethan-cbt-logo.svg" alt=""><div><b>ETHAN CBT · EXAMINATION SESSION</b><small>${esc(r.exam.title)}</small></div></div><div style="display:flex;align-items:center;gap:12px"><span class="status active">SESSION ACTIVE</span><button class="top-signout" id="exam-signout">Sign out</button></div></div>
+    <div id="exam-network-status" class="exam-network-status" role="status" aria-live="polite" hidden></div>
     <div class="exam-title"><div><h1>${esc(r.exam.title)}</h1><p>Attempt ${r.session.attempt_number} · ${r.questions.length} question(s) · ${state.user?.email}</p></div><div class="timer"><small>TIME REMAINING</small><b id="exam-clock">${clock(remaining)}</b></div></div>
     <div class="exam-grid"><section class="question-card" id="runner-question">${runnerQuestionHTML(q,r)}</section><aside class="question-side"><h3>Question navigator</h3><p>Choose a question number to move through the examination.</p><div class="runner-progress"><div class="runner-progress-head"><b>Exam progress</b><span id="runner-progress-label">0 / ${r.questions.length} answered</span></div><div class="runner-progress-track"><span id="runner-progress-bar"></span></div><div class="runner-progress-stats"><span id="runner-answered-count">Answered 0</span><span id="runner-unanswered-count">Unanswered ${r.questions.length}</span><span id="runner-flagged-count">For review 0</span></div></div><button class="btn full-btn" id="review-unanswered" type="button">Review next unanswered</button><div class="number-grid" id="runner-nav">${r.questions.map((item,i)=>`<button class="number-btn ${i===r.questionIndex?'current':''} ${hasAnswer(item)?'answered':''} ${r.flags.has(i)?'flagged':''}" data-q-index="${i}">${i+1}</button>`).join('')}</div><div class="notice-strip">Responses save automatically. Keep this window open until you submit.</div><div style="margin-top:15px"><button class="primary-btn full-btn" id="submit-exam">Submit examination</button></div><div class="save-state" id="save-state">Ready</div></aside></div>
     <div class="exam-bottom"><span>ETHAN CBT · Ethan Digital Academy</span><span>Do not close this page until your answers have been submitted.</span></div>
   </div>`;
-  $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',()=>submitCandidateExam(false));
+  updateExamNetworkStatus(navigator.onLine?'online':'offline');
+  $('#exam-signout').addEventListener('click',signOut);$('#submit-exam').addEventListener('click',showReviewSummary);
   $$('[data-q-index]').forEach(b=>b.addEventListener('click',()=>{if(!r.exam.allow_backtrack&&Number(b.dataset.qIndex)<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=Number(b.dataset.qIndex);renderExamRunner();}));
   bindRunnerQuestion();
   updateRunnerProgress();
   $('#review-unanswered')?.addEventListener('click',()=>{const next=r.questions.findIndex(item=>!hasAnswer(item));if(next<0)return toast('All questions have a response.');if(!r.exam.allow_backtrack&&next<r.questionIndex)return toast('This examination does not allow returning to earlier questions.');r.questionIndex=next;renderExamRunner();});
   state.runnerTimer=setInterval(async()=>{if(!state.runner)return;state.runner.secondsLeft=Math.max(0,Number(state.runner.secondsLeft||0)-1);const el=$('#exam-clock');if(el)el.textContent=clock(state.runner.secondsLeft);if(state.runner.secondsLeft===0){clearInterval(state.runnerTimer);await submitCandidateExam(true);}},1000);
   document.removeEventListener('visibilitychange',handleVisibility);document.addEventListener('visibilitychange',handleVisibility);
+}
+function showReviewSummary(){
+  const r=state.runner;if(!r)return;
+  const answered=r.questions.filter(hasAnswer).length,unanswered=r.questions.length-answered,flagged=r.flags.size;
+  const rows=r.questions.map((q,i)=>'<button type="button" class="review-row" data-review-index="'+i+'"><span class="review-row-number">Q'+(i+1)+'</span><span class="review-row-text">'+esc(q.prompt)+'</span><span class="review-row-status '+(hasAnswer(q)?'is-answered':'is-unanswered')+'">'+(hasAnswer(q)?'Answered':'Unanswered')+(r.flags.has(i)?' · Flagged':'')+'</span></button>').join('');
+  const layer=document.createElement('div');layer.className='review-overlay';layer.id='exam-review-overlay';
+  layer.innerHTML='<section class="review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-title"><div class="review-dialog-head"><div><span class="eyebrow">EXAMINATION CHECK</span><h2 id="review-title">Review your answers</h2><p>Check unanswered and flagged questions before submitting.</p></div><button type="button" class="review-close" id="review-close" aria-label="Close review">×</button></div><div class="review-summary-stats"><div><b>'+answered+'</b><span>Answered</span></div><div><b>'+unanswered+'</b><span>Unanswered</span></div><div><b>'+flagged+'</b><span>Flagged</span></div></div><div class="review-list" aria-label="Question status">'+rows+'</div><div class="review-dialog-foot"><button type="button" class="btn" id="review-continue">Continue examination</button><button type="button" class="primary-btn" id="review-confirm-submit">Submit examination</button></div></section>';
+  layer.addEventListener('click',e=>{if(e.target===layer)layer.remove();});
+  app.querySelector('.exam-screen').append(layer);
+  const close=()=>layer.remove();$('#review-close',layer).addEventListener('click',close);$('#review-continue',layer).addEventListener('click',close);
+  $('[data-review-index]',layer).forEach(button=>button.addEventListener('click',()=>{const i=Number(button.dataset.reviewIndex);if(!r.exam.allow_backtrack&&i<r.questionIndex){toast('This examination does not allow returning to earlier questions.');return;}r.questionIndex=i;renderExamRunner();}));
+  $('#review-confirm-submit',layer).addEventListener('click',()=>{const prompt=unanswered||flagged?'There are '+unanswered+' unanswered and '+flagged+' flagged question(s). Submit anyway?':'All questions have a response. Submit your examination?';if(!confirm(prompt))return;layer.remove();submitCandidateExam(false,true);});
+  $('#review-close',layer).focus();
 }
 function updateRunnerProgress(){
   const r=state.runner;if(!r)return;
@@ -666,11 +723,11 @@ async function saveRunnerAnswer(q) {
   }
 }
 
-async function submitCandidateExam(auto) {
+async function submitCandidateExam(auto,reviewed=false) {
   const r=state.runner;if(!r||r.isSubmitting)return;
   const unanswered=r.questions.filter(q=>!hasAnswer(q)).length;const flagged=r.flags.size;
   const confirmation=unanswered||flagged?('You have '+unanswered+' unanswered question(s) and '+flagged+' question(s) marked for review. Submit your examination now?'): 'All questions have a response. Submit your examination now?';
-  if(!auto&&!confirm(confirmation+' You may not be able to change your answers afterwards.'))return;
+  if(!auto&&!reviewed&&!confirm(confirmation+' You may not be able to change your answers afterwards.'))return;
   r.isSubmitting=true;
   clearTimeout(state.savingAnswerTimer);
   const currentQuestion=r.questions[r.questionIndex];
@@ -710,8 +767,22 @@ async function recordEvent(type,details={}) {
   try{await state.sb.rpc('record_exam_event',{p_session_id:state.runner.sessionId,p_event_type:type,p_details:details});}catch{/* event logging is best-effort; answer saving and exam timing remain authoritative */}
 }
 function handleVisibility(){if(document.visibilityState==='hidden')recordEvent('tab_blur');else recordEvent('tab_focus');}
-window.addEventListener('offline',()=>recordEvent('network_offline'));
-window.addEventListener('online',()=>{recordEvent('network_online');const r=state.runner;if(r){(async()=>{for(const q of r.questions){if(q&&hasAnswer(q)){try{await saveRunnerAnswer(q);}catch{/* keep unsaved status visible */}if(r.deadlineExpired)break;}}})().catch(()=>{});}});
+function updateExamNetworkStatus(mode,message=''){
+  const banner=$('#exam-network-status');if(!banner)return;
+  if(mode==='online'&&!message){banner.hidden=true;banner.textContent='';banner.className='exam-network-status';return;}
+  banner.hidden=false;banner.className='exam-network-status '+(mode==='offline'?'is-offline':mode==='reconnecting'?'is-reconnecting':'is-online');
+  banner.textContent=message||(mode==='offline'?'Connection lost. Your answers may not save until you reconnect. Keep this exam open.':mode==='reconnecting'?'Connection restored. Saving your latest answers…':'Connection restored. Answers saved.');
+}
+window.addEventListener('offline',()=>{recordEvent('network_offline');updateExamNetworkStatus('offline');});
+window.addEventListener('online',()=>{
+  recordEvent('network_online');const r=state.runner;if(!r)return;
+  updateExamNetworkStatus('reconnecting');
+  (async()=>{
+    let failed=false;
+    for(const q of r.questions){if(q&&hasAnswer(q)){const saved=await saveRunnerAnswer(q);if(saved===false||q.saveError)failed=true;if(r.deadlineExpired)break;}}
+    if(state.runner===r)updateExamNetworkStatus(failed?'offline':'online',failed?'Connection is back, but some answers still need saving. Please retry before submitting.':'');
+  })().catch(()=>updateExamNetworkStatus('offline','Reconnection completed, but answer syncing failed. Please retry before submitting.'));
+});
 
 async function pageMyResults() {
   const {data,error}=await state.sb.rpc('get_my_published_results');if(error)throw error;
@@ -722,7 +793,7 @@ async function pageMyResults() {
 function pageSettings() {
   $('#page-content').innerHTML=`${pageHead('ACCOUNT & PLATFORM','Settings','Your Ethan CBT account and institution access.')}
     <div class="grid-two"><section class="panel"><div class="panel-head"><div><h3>Account information</h3><p>Current signed-in account</p></div></div><div class="panel-body"><div class="metric-row"><div class="metric"><b>${esc(roleLabel(state.role))}</b><span>Assigned role</span></div><div class="metric"><b>${esc(state.membership.institution_name)}</b><span>Institution</span></div></div><p class="small muted" style="margin-top:15px">${esc(state.user?.email)}</p><button class="danger-btn" id="settings-signout">Sign out of this device</button></div></section>
-    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Supabase project: ${esc(CONFIG.supabaseUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">The client uses a publishable API key. Examination keys, timing and scoring remain server-side.</p></div></section></div>`;
+    <section class="panel"><div class="panel-head"><div><h3>Platform details</h3><p>ETHAN CBT infrastructure</p></div></div><div class="panel-body"><p class="small">Application: ${esc(CONFIG.productName)}</p><p class="small">Neon Data API: ${esc(CONFIG.neonDataApiUrl)}</p><p class="small">Database: PostgreSQL 17</p><p class="small muted">Neon Auth sessions protect the Data API. Examination answer keys, timing and scoring remain server-side.</p></div></section></div>`;
   $('#settings-signout').addEventListener('click',signOut);
 }
 
